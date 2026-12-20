@@ -360,4 +360,331 @@ function drawDraft(){
   el.setAttribute('stroke','#65b5ff');
   el.setAttribute('stroke-width',4/scale);
   el.setAttribute('stroke-dasharray',`${9/scale} ${6/scale}`);
-  el.
+  el.setAttribute('stroke','#65b5ff');
+  el.setAttribute('stroke-width',4/scale);
+  el.setAttribute('stroke-dasharray',`${9/scale} ${6/scale}`);
+  el.setAttribute('stroke-linecap','round');
+  draft.appendChild(el);
+  points.forEach(p=>{
+    const c=document.createElementNS(NS,'circle');
+    c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);
+    c.setAttribute('r',6/scale);
+    c.setAttribute('fill','#fff');
+    draft.appendChild(c);
+  });
+}
+
+function setTool(t){
+  tool=t;points=[];draft.innerHTML='';clearEditing();
+  finishBtn.classList.toggle('visible',t==='area'||t==='line');
+  document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));
+  toolsPanel.classList.remove('open');
+  hideSnap();
+  if(t==='select')hint('Просмотр: тап — выбрать, тянуть — панорама, тянуть объект — переместить');
+  else if(t==='area')hint('Область: ставь точки, «＋» — завершить. Магнит прилипает к границам');
+  else if(t==='line')hint('Линия: ставь точки, «＋» — завершить');
+  else if(t==='point')hint('Точка: тап по карте');
+  updateCamera();
+}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+document.getElementById('openTools').onclick=()=>toolsPanel.classList.add('open');
+document.getElementById('toolsFab').onclick=()=>toolsPanel.classList.add('open');
+document.getElementById('closeTools').onclick=()=>toolsPanel.classList.remove('open');
+document.getElementById('propsFab').onclick=()=>propsPanel.classList.add('open');
+document.getElementById('closeProps').onclick=()=>propsPanel.classList.remove('open');
+
+function finishShape(){
+  if(points.length<(tool==='area'?3:2)){toast(tool==='area'?'Для области нужно минимум 3 точки':'Для линии нужно минимум 2 точки');return}
+  saveHistory();
+  items.push({type:tool==='area'?'area':'line',points:points.slice(),name:tool==='area'?'Новая область':'Новая линия',color:document.getElementById('color').value});
+  selected=items.length-1;points=[];draft.innerHTML='';hideSnap();
+  render();
+  propsPanel.classList.add('open');
+}
+finishBtn.onclick=finishShape;
+
+function pointerDown(e,targetIndex=-1){
+  if(e.button!==undefined&&e.button===2&&tool==='select')return;
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}
+  const p=screenPoint(e);
+  pointers.set(e.pointerId,p);
+  if(pointers.size===2){
+    const a=[...pointers.values()];
+    gesture={type:'pinch',distance:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),zoom:zoomLevel,tx,ty,mid:{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}};
+    hideSnap();
+    return;
+  }
+  if(tool==='area'||tool==='line'){
+    gesture={type:'draw-pending',start:p};
+    return;
+  }
+  if(tool==='point'){
+    gesture={type:'point-pending',start:p};
+    return;
+  }
+  if(targetIndex>=0){
+    gesture={type:'object',start:p,tx,ty,moved:false,targetIndex,origItems:null};
+    longPressStart={x:p.x,y:p.y,itemIndex:targetIndex};
+    longPressTimer=setTimeout(()=>{
+      if(gesture&&gesture.type==='object'&&!gesture.moved){
+        deleteItem(targetIndex);
+        gesture=null;pointers.clear();
+      }
+    },LONG_PRESS);
+    return;
+  }
+  gesture={type:'camera',start:p,tx,ty,moved:false,targetIndex:-1};
+}
+function startVertexDrag(e,itemIndex,vertexIndex){
+  try{svg.setPointerCapture(e.pointerId)}catch(_){}
+  const p=screenPoint(e);
+  pointers.set(e.pointerId,p);
+  gesture={type:'vertex',start:p,itemIndex,vertexIndex,moved:false,origPoints:items[itemIndex].points.map(q=>({...q}))};
+  editingVertex=vertexIndex;
+  longPressTimer=setTimeout(()=>{
+    if(gesture&&gesture.type==='vertex'&&!gesture.moved){
+      const it=items[itemIndex];
+      if(it.points.length>(it.type==='area'?3:2)){
+        saveHistory();
+        it.points.splice(vertexIndex,1);
+        editingVertex=-1;
+        render();
+      } else {
+        toast('Слишком мало вершин');
+      }
+      gesture=null;pointers.clear();
+    }
+  },LONG_PRESS);
+}
+function pointerMove(e){
+  if(!pointers.has(e.pointerId)){
+    hoverWorld=worldPoint(e);
+    if(tool==='select')updateCamera();
+    return;
+  }
+  pointers.set(e.pointerId,screenPoint(e));
+  hoverWorld=worldPoint(e);
+  if(pointers.size>=2){
+    const a=[...pointers.values()];
+    const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+    const mid={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+    if(gesture?.type==='pinch'){
+      const nz=Math.max(MIN_Z,Math.min(MAX_Z,gesture.zoom+Math.log2(d/Math.max(1,gesture.distance))));
+      const ns=baseScale*Math.pow(2,nz);
+      const k=ns/(baseScale*Math.pow(2,gesture.zoom));
+      tx=mid.x-(gesture.mid.x-gesture.tx)*k;
+      ty=mid.y-(gesture.mid.y-gesture.ty)*k;
+      scale=ns;zoomLevel=nz;
+      updateCamera();
+    }
+    return;
+  }
+  if(!gesture)return;
+  if(gesture.type==='camera'&&tool==='select'){
+    const p=screenPoint(e),dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;
+    if(Math.hypot(dx,dy)>7)gesture.moved=true;
+    if(gesture.moved){tx=gesture.tx+dx;ty=gesture.ty+dy;updateCamera()}
+  } else if(gesture.type==='object'&&tool==='select'){
+    const p=screenPoint(e),dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;
+    if(Math.hypot(dx,dy)>7){
+      if(!gesture.moved){saveHistory();gesture.moved=true;longPressTimer&&clearTimeout(longPressTimer)}
+      const wdx=dx/scale,wdy=dy/scale;
+      const it=items[gesture.targetIndex];
+      if(!gesture.orig){gesture.orig=JSON.parse(JSON.stringify(it))}
+      const o=gesture.orig;
+      if(o.type==='point'){it.x=o.x+wdx;it.y=o.y+wdy}
+      else{it.points=o.points.map(q=>({x:q.x+wdx,y:q.y+wdy}))}
+      render();
+    }
+  } else if(gesture.type==='vertex'){
+    const p=screenPoint(e),dx=p.x-gesture.start.x,dy=p.y-gesture.start.y;
+    if(Math.hypot(dx,dy)>4){
+      if(!gesture.moved){saveHistory();gesture.moved=true;longPressTimer&&clearTimeout(longPressTimer)}
+      const wp=worldPoint(e);
+      const snap=findSnap(wp,gesture.itemIndex,gesture.vertexIndex);
+      let target=snap?{x:snap.x,y:snap.y}:wp;
+      if(gridOn&&!snap){target={x:Math.round(wp.x/GRID_STEP)*GRID_STEP,y:Math.round(wp.y/GRID_STEP)*GRID_STEP}}
+      showSnapIndicator(snap?{x:snap.x,y:snap.y}:null);
+      items[gesture.itemIndex].points[gesture.vertexIndex]=target;
+      render();
+    }
+  }
+}
+function pointerUp(e){
+  const was=gesture;
+  pointers.delete(e.pointerId);
+  longPressTimer&&clearTimeout(longPressTimer);longPressTimer=null;
+  hideSnap();
+  if(was?.type==='draw-pending'){
+    const p=screenPoint(e);
+    if(Math.hypot(p.x-was.start.x,p.y-was.start.y)<6){
+      const wp=worldPoint(e);
+      const snap=findSnap(wp);
+      let pt=snap?{x:snap.x,y:snap.y}:wp;
+      if(gridOn&&!snap){pt={x:Math.round(wp.x/GRID_STEP)*GRID_STEP,y:Math.round(wp.y/GRID_STEP)*GRID_STEP}}
+      points.push(pt);
+      drawDraft();
+    }
+  } else if(was?.type==='point-pending'){
+    const p=screenPoint(e);
+    if(Math.hypot(p.x-was.start.x,p.y-was.start.y)<6){
+      const wp=worldPoint(e);
+      const snap=findSnap(wp);
+      let pt=snap?{x:snap.x,y:snap.y}:wp;
+      if(gridOn&&!snap){pt={x:Math.round(wp.x/GRID_STEP)*GRID_STEP,y:Math.round(wp.y/GRID_STEP)*GRID_STEP}}
+      saveHistory();
+      items.push({type:'point',x:pt.x,y:pt.y,name:'Новая точка',color:document.getElementById('color').value});
+      selected=items.length-1;
+      render();
+    }
+  } else if(was?.type==='object'&&!was.moved){
+    selected=was.targetIndex;
+    const it=items[selected];
+    document.getElementById('name').value=it.name||'';
+    document.getElementById('color').value=it.color||'#3979b9';
+    render();
+    propsPanel.classList.add('open');
+  } else if(was?.type==='camera'&&!was.moved){
+    if(selected>=0){selected=-1;clearEditing();render()}
+  } else if(was?.type==='vertex'&&was.moved){
+    render();
+  }
+  if(pointers.size===1){
+    const p=[...pointers.values()][0];
+    gesture={type:'camera',start:p,tx,ty,moved:false,targetIndex:-1};
+  } else if(!pointers.size){
+    gesture=null;
+  }
+}
+svg.addEventListener('pointerdown',pointerDown);
+svg.addEventListener('pointermove',pointerMove);
+svg.addEventListener('pointerup',pointerUp);
+svg.addEventListener('pointercancel',pointerUp);
+svg.addEventListener('contextmenu',e=>e.preventDefault());
+
+let lastTapTime=0,lastTapItem=-1;
+svg.addEventListener('pointerup',e=>{
+  if(tool!=='select')return;
+  const now=Date.now();
+  const target=e.target.closest('[data-index]');
+  if(target){
+    const idx=+target.dataset.index;
+    if(now-lastTapTime<350&&lastTapItem===idx){
+      const it=items[idx];
+      if(it.type==='area'||it.type==='line'){
+        editingItem=idx;editingVertex=-1;
+        hint('Вершины: тяни — двигать, тап по ребру — добавить, долгий тап по вершине — удалить');
+        render();
+      }
+      lastTapTime=0;lastTapItem=-1;
+    } else {
+      lastTapTime=now;lastTapItem=idx;
+    }
+  }
+});
+
+svg.addEventListener('pointerdown',e=>{
+  if(tool!=='select'||editingItem<0)return;
+  if(e.target.closest('[data-vertex]')||e.target.closest('[data-index]'))return;
+  const wp=worldPoint(e);
+  const it=items[editingItem];
+  if(!it||(it.type!=='area'&&it.type!=='line'))return;
+  const re=SNAP_EDGE*1.5/scale;
+  let best=null;
+  for(let j=0;j<it.points.length;j++){
+    const a=it.points[j],b=it.points[(j+1)%it.points.length];
+    if(it.type==='line'&&j>=it.points.length-1)continue;
+    const n=nearestOnSegment(wp,a,b);
+    const d=dist(wp,n);
+    if(d<=re&&(!best||d<best.d))best={d,j,n};
+  }
+  if(best){
+    e.stopPropagation();
+    saveHistory();
+    it.points.splice(best.j+1,0,{x:best.n.x,y:best.n.y});
+    editingVertex=best.j+1;
+    render();
+  }
+});
+
+svg.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const p=screenPoint(e);
+  setZoom(zoomLevel+(e.deltaY<0?1:-1),p.x,p.y);
+},{passive:false});
+
+window.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT')return;
+  if(e.key==='Delete'||e.key==='Backspace'){
+    if(selected>=0){e.preventDefault();deleteItem(selected)}
+  } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){
+    e.preventDefault();if(e.shiftKey)redo();else undo();
+  } else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){
+    e.preventDefault();redo();
+  } else if(e.key==='Escape'){
+    if(points.length){points=[];draft.innerHTML=''}
+    else if(editingItem>=0){clearEditing();render()}
+    else if(selected>=0){selected=-1;render()}
+  }
+});
+
+document.getElementById('zoomIn').onclick=()=>zoomCenter(1);
+document.getElementById('zoomOut').onclick=()=>zoomCenter(-1);
+document.getElementById('reset').onclick=()=>fit();
+document.getElementById('undo').onclick=undo;
+document.getElementById('redo').onclick=redo;
+document.getElementById('snapToggle').onclick=e=>{
+  snapOn=!snapOn;
+  e.currentTarget.classList.toggle('on',snapOn);
+  hint(snapOn?'Магнит включён':'Магнит выключен');
+  updateCamera();
+};
+document.getElementById('gridToggle').onclick=e=>{
+  gridOn=!gridOn;
+  e.currentTarget.classList.toggle('on',gridOn);
+  coordLayer.setAttribute('opacity',gridOn?'1':'0');
+};
+document.getElementById('apply').onclick=()=>{
+  if(selected<0||!items[selected]){toast('Сначала выбери объект');return}
+  saveHistory();
+  items[selected].name=document.getElementById('name').value||'Без названия';
+  items[selected].color=document.getElementById('color').value;
+  render();
+};
+document.getElementById('deleteObj').onclick=()=>{
+  if(selected<0){toast('Ничего не выбрано');return}
+  deleteItem(selected);
+};
+document.getElementById('save').onclick=()=>{
+  const b=new Blob([JSON.stringify({app:'War Colaps Map Studio',version:'0.6',items},null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='war-colaps-map-project.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+document.getElementById('load').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const d=JSON.parse(rd.result);
+      if(!Array.isArray(d.items))throw Error('no items');
+      const clean=d.items.filter(it=>{
+        if(!it||typeof it!=='object')return false;
+        if(it.type==='area'||it.type==='line')return Array.isArray(it.points)&&it.points.length>=2&&it.points.every(p=>typeof p.x==='number'&&typeof p.y==='number');
+        if(it.type==='point')return typeof it.x==='number'&&typeof it.y==='number';
+        return false;
+      });
+      saveHistory();
+      items=clean;selected=-1;clearEditing();render();
+      toast(`Загружено объектов: ${clean.length}`);
+    }catch(err){
+      toast('Не удалось прочитать JSON-проект');
+    }
+  };
+  rd.readAsText(f);
+  e.target.value='';
+};
+
+fit();render();
+})();
+</script>
+</body></html>
