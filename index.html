@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>War Colaps Map Studio — prototype 0.2</title>
+<style>
+:root{color-scheme:dark;--bg:#10151d;--panel:#171f2a;--line:#2b394a;--text:#e8eef6;--muted:#91a0b3;--accent:#4da3ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif;height:100vh;overflow:hidden}
+header{height:58px;display:flex;align-items:center;gap:12px;padding:0 16px;background:#141c26;border-bottom:1px solid var(--line)}
+.logo{font-weight:800;letter-spacing:.5px}.logo span{color:var(--accent)}.ver{font-size:11px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:20px}
+main{display:grid;grid-template-columns:1fr 245px;height:calc(100vh - 58px)}
+aside{background:var(--panel);padding:14px;border-right:1px solid var(--line);overflow:auto}aside.right{border-right:0;border-left:1px solid var(--line)}.tools-panel{position:absolute;z-index:5;top:70px;left:10px;width:245px;max-height:calc(100vh - 90px);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 35px #0009;display:none}.tools-panel.open{display:block}.stage{grid-column:1}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:5px 0 13px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.close-tools{width:30px;height:30px;padding:0;font-size:22px;line-height:1;border-radius:7px;color:#b9c7d7}
+.zoom-controls{display:flex;gap:6px}
+.tool{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:10px;margin:4px 0;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text);cursor:pointer}
+.tool:hover,.tool.active{background:#223246;border-color:#35516e}.tool b{width:22px;text-align:center;color:#9ccaff}
+.note{font-size:12px;line-height:1.5;color:var(--muted);margin-top:16px}
+.stage{position:relative;overflow:hidden;background-color:#0c121a;touch-action:none}
+#map{width:100%;height:100%;display:block;cursor:crosshair}
+.topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:7px;flex-wrap:wrap;pointer-events:none}
+.topbar button{pointer-events:auto}.menu-btn{background:#1767ad;border-color:#277fc8}
+button,.filebtn{background:#202c3a;color:var(--text);border:1px solid #35475b;border-radius:7px;padding:8px 11px;cursor:pointer;font:inherit}
+button:hover,.filebtn:hover{background:#2a3c50}.primary{background:#1767ad;border-color:#277fc8}.primary:hover{background:#207bc8}
+.status{position:absolute;bottom:10px;left:12px;padding:7px 10px;background:#111923dd;border:1px solid var(--line);border-radius:7px;color:var(--muted);font-size:12px}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0;color:var(--muted);font-size:12px}
+input[type=color]{width:100%;height:38px;background:#202c3a;border:1px solid var(--line);border-radius:7px;padding:3px}
+input[type=text]{width:100%;padding:9px;background:#101720;border:1px solid var(--line);border-radius:7px;color:var(--text)}
+.action{width:100%;margin:5px 0}.empty{font-size:12px;color:var(--muted);line-height:1.5}
+#objects{display:flex;flex-direction:column;gap:5px}.obj{padding:8px;border:1px solid var(--line);border-radius:7px;display:flex;justify-content:space-between;gap:5px;align-items:center}
+.obj small{color:var(--muted)}
+@media(max-width:760px){main{grid-template-columns:1fr;height:calc(100vh - 58px)}aside.right{display:none}.tools-panel{top:68px;left:8px;width:min(245px,calc(100vw - 16px));padding:10px}.tool{padding:9px 6px;font-size:12px}.topbar{left:8px;right:8px}.topbar button{padding:7px;font-size:12px}.logo{font-size:13px}}
+</style>
+</head>
+<body>
+<header><div class="logo"><span>WAR COLAPS</span> / MAP STUDIO</div><div class="ver">PROTOTYPE 0.2</div></header>
+<main>
+<aside class="tools-panel" id="toolsPanel">
+<div class="panel-head"><h3>Инструменты</h3><button id="closeTools" class="close-tools" aria-label="Закрыть инструменты">×</button></div>
+<button class="tool active" data-tool="select"><b>↖</b> Выбор / перемещение</button>
+<button class="tool" data-tool="draw"><b>⬡</b> Рисовать область</button>
+<button class="tool" data-tool="point"><b>●</b> Добавить точку</button>
+<div class="note">Это первая тестовая версия. Пока здесь нет географической подложки — только рабочее поле для проверки инструментов.</div>
+</aside>
+<section class="stage" id="stage">
+<div class="topbar">
+<button id="toggleTools" class="menu-btn">☰ Инструменты</button><button id="undo">↶ Отменить</button><button id="finish" class="primary">Завершить область</button><button id="zoomOut" aria-label="Отдалить">−</button><button id="zoomIn" aria-label="Приблизить">＋</button><button id="reset">Сбросить масштаб</button>
+</div>
+<svg id="map" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+<circle cx="1" cy="1" r="1" fill="#263444"/>
+</pattern>
+</defs>
+<rect id="grid" x="-10000" y="-10000" width="20000" height="20000" fill="url(#dotGrid)"/>
+<g id="world" transform="translate(0 0) scale(1)">
+<g id="shapes"></g><g id="draft"></g>
+</g>
+</svg>
+<div class="status" id="status">Режим: выбор · Масштаб: 100%</div>
+</section>
+<aside class="right">
+<h3>Свойства объекта</h3>
+<label class="field">Название<input id="name" type="text" placeholder="Например: Новая область"></label>
+<label class="field">Цвет области<input id="color" type="color" value="#3979b9"></label>
+<button class="action" id="apply">Применить к выбранному</button>
+<h3 style="margin-top:24px">Объекты</h3>
+<div id="objects"><div class="empty">Пока объектов нет. Выбери «Рисовать область» и поставь несколько точек на поле.</div></div>
+<h3 style="margin-top:24px">Файл проекта</h3>
+<button class="action" id="save">↓ Скачать проект JSON</button>
+<label class="filebtn action" style="display:block;text-align:center">↑ Загрузить JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
+<div class="note">Данные хранятся в файле проекта на твоём устройстве. Это пока локальный прототип.</div>
+</aside>
+</main>
+<script>
+const svg=document.getElementById('map'),world=document.getElementById('world'),shapes=document.getElementById('shapes'),draft=document.getElementById('draft');
+const stage=document.getElementById('stage'),statusEl=document.getElementById('status'),objectsEl=document.getElementById('objects');
+let tool='select',items=[],selected=-1,points=[],scale=1,history=[];
+function saveHistory(){history.push(JSON.stringify(items));if(history.length>40)history.shift()}
+function view(){let r=svg.getBoundingClientRect(),cx=r.width/2,cy=r.height/2,t=`translate(${cx*(1-scale)} ${cy*(1-scale)}) scale(${scale})`;world.setAttribute('transform',t);document.getElementById('grid').setAttribute('transform',t);statusEl.textContent=`Режим: ${toolName()} · Масштаб: ${Math.round(scale*100)}%`}
+function toolName(){return ({select:'выбор',draw:'рисование области',point:'добавление точки'})[tool]}
+function setTool(t){tool=t;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('active',b.dataset.tool===t));view()}
+document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>{setTool(b.dataset.tool);document.getElementById('toolsPanel').classList.remove('open')});
+document.getElementById('toggleTools').onclick=()=>document.getElementById('toolsPanel').classList.toggle('open');
+document.getElementById('closeTools').onclick=()=>document.getElementById('toolsPanel').classList.remove('open');
+function pos(e){let r=svg.getBoundingClientRect(),cx=r.width/2,cy=r.height/2;return {x:(e.clientX-r.left-cx*(1-scale))/scale,y:(e.clientY-r.top-cy*(1-scale))/scale}}
+function render(){
+ shapes.innerHTML='';
+ items.forEach((it,i)=>{let el;
+ if(it.type==='area'){el=document.createElementNS('http://www.w3.org/2000/svg','polygon');el.setAttribute('points',it.points.map(p=>`${p.x},${p.y}`).join(' '));el.setAttribute('fill',it.color);el.setAttribute('fill-opacity','.55');el.setAttribute('stroke',i===selected?'#fff':'#a9c9e8');el.setAttribute('stroke-width',i===selected?3:1.5);el.setAttribute('vector-effect','non-scaling-stroke')}
+ else{el=document.createElementNS('http://www.w3.org/2000/svg','circle');el.setAttribute('cx',it.x);el.setAttribute('cy',it.y);el.setAttribute('r',7);el.setAttribute('fill',it.color);el.setAttribute('stroke','#fff');el.setAttribute('stroke-width',2);el.setAttribute('vector-effect','non-scaling-stroke')}
+ el.style.cursor='pointer';el.onclick=e=>{e.stopPropagation();if(tool==='select'){selected=i;document.getElementById('name').value=it.name;document.getElementById('color').value=it.color;render();}};
+ shapes.appendChild(el);
+ });
+ renderObjects();
+}
+function renderObjects(){objectsEl.innerHTML='';if(!items.length){objectsEl.innerHTML='<div class="empty">Пока объектов нет.</div>';return}
+ items.forEach((it,i)=>{let d=document.createElement('div');d.className='obj';d.innerHTML=`<span>${it.type==='area'?'⬡':'●'} ${escapeHtml(it.name||'Без названия')}<br><small>${it.type==='area'?'Область':'Точка'}</small></span><button title="Выбрать">↗</button>`;d.querySelector('button').onclick=()=>{selected=i;document.getElementById('name').value=it.name;document.getElementById('color').value=it.color;render()};objectsEl.appendChild(d)})}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function drawDraft(){draft.innerHTML='';if(points.length){let poly=document.createElementNS('http://www.w3.org/2000/svg','polyline');poly.setAttribute('points',points.map(p=>`${p.x},${p.y}`).join(' '));poly.setAttribute('fill','none');poly.setAttribute('stroke','#65b5ff');poly.setAttribute('stroke-width',2);poly.setAttribute('stroke-dasharray','5 4');poly.setAttribute('vector-effect','non-scaling-stroke');draft.appendChild(poly);points.forEach(p=>{let c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',4);c.setAttribute('fill','#fff');draft.appendChild(c)})}}
+svg.addEventListener('pointerdown',e=>{if(e.target.closest('#shapes')&&tool==='select')return;let p=pos(e);
+ if(tool==='draw'){points.push(p);drawDraft()}
+ else if(tool==='point'){saveHistory();items.push({type:'point',x:p.x,y:p.y,name:'Новая точка',color:document.getElementById('color').value});selected=items.length-1;render()}
+ 
+});
+svg.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)},{passive:false});
+function zoom(factor){scale=Math.max(.25,Math.min(8,scale*factor));view()}
+document.getElementById('zoomIn').onclick=()=>zoom(1.2);
+document.getElementById('zoomOut').onclick=()=>zoom(1/1.2);
+function finish(){if(points.length<3){alert('Для области нужно минимум 3 точки.');return}saveHistory();items.push({type:'area',points:points.slice(),name:'Новая область',color:document.getElementById('color').value});selected=items.length-1;points=[];drawDraft();render()}
+document.getElementById('finish').onclick=finish;
+document.getElementById('undo').onclick=()=>{if(points.length){points.pop();drawDraft();return}if(history.length){items=JSON.parse(history.pop());selected=-1;render()}};
+document.getElementById('reset').onclick=()=>{scale=1;view()};
+document.getElementById('apply').onclick=()=>{if(selected<0||!items[selected]){alert('Сначала выбери объект.');return}saveHistory();items[selected].name=document.getElementById('name').value||'Без названия';items[selected].color=document.getElementById('color').value;render()};
+document.getElementById('save').onclick=()=>{let blob=new Blob([JSON.stringify({app:'War Colaps Map Studio',version:'0.2',items},null,2)],{type:'application/json'});let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='war-colaps-map-project.json';a.click();URL.revokeObjectURL(a.href)};
+document.getElementById('load').onchange=e=>{let f=e.target.files[0];if(!f)return;let reader=new FileReader();reader.onload=()=>{try{let data=JSON.parse(reader.result);if(!Array.isArray(data.items))throw Error();saveHistory();items=data.items;selected=-1;render()}catch{alert('Не удалось прочитать этот JSON-проект.')}};reader.readAsText(f)};
+view();render();
+</script>
+</body></html>
