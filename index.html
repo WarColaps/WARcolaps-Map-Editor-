@@ -1,0 +1,2340 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>War Colaps Map Studio 0.9.3</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{color-scheme:dark;--bg:#0c121a;--panel:#17212d;--line:#2b3b4d;--text:#e8eef6;--muted:#91a2b6;--blue:#4da3ff;--accent:#ffd166;--green:#2ecc71}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);font:14px system-ui,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+header{height:54px;display:flex;align-items:center;gap:10px;padding:0 13px;background:#141c26;border-bottom:1px solid var(--line);position:relative;z-index:5}
+.logo{font-weight:850}.logo span{color:var(--blue)}.ver{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:20px}
+main{height:calc(100dvh - 54px);position:relative}
+#menu{position:absolute;inset:0;background:#0b1520;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px}
+#menu.hidden{display:none}
+.menu-card{background:#141c26;border:1px solid var(--line);border-radius:16px;padding:22px;width:min(440px,92vw);display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px #0008}
+.menu-title{font-size:22px;font-weight:850;text-align:center}
+.menu-title span{color:var(--blue)}
+.menu-actions{position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:8px;z-index:31}.share-btn{background:#1767ad;border-color:#277fc8;color:#fff;font-weight:750;padding:8px 11px;border-radius:10px}.menu-date{position:static;background:#ffd166;color:#1a1a1a;border-radius:10px;padding:8px 12px;font-weight:700;font-size:13px;box-shadow:0 4px 14px #0006}
+.mbtn{padding:14px;border-radius:12px;border:1px solid #3a4e64;background:#202e3d;color:var(--text);font-size:15px;font-weight:700;cursor:pointer;text-align:left;display:flex;gap:10px;align-items:center}
+.mbtn:hover{background:#2b4055}
+.mbtn.green{background:#1c6b3a;border-color:#2a8f52}
+.mbtn.blue{background:#1767ad;border-color:#277fc8}
+.mbtn.red{background:#8a2b2b;border-color:#c24242}
+.mbtn small{display:block;font-weight:400;color:#cfe0f2;font-size:12px}
+.admin-dot{position:absolute;top:12px;right:12px;width:22px;height:22px;border-radius:50%;background:#ffffff22;border:1px solid #ffffff44;cursor:pointer;z-index:30}
+.admin-dot.ok{background:#2ecc71aa}
+.login-square{position:absolute;top:12px;left:12px;width:34px;height:34px;border-radius:8px;background:#ffffff18;border:1px solid #ffffff44;cursor:pointer;z-index:30;display:flex;align-items:center;justify-content:center;font-size:16px}
+.login-square.ok{background:#2ecc71aa}
+#map{position:absolute;inset:0;background:#0b1520}
+#map.hidden{display:none}
+.leaflet-container{background:#0b1520}
+.topbar{position:absolute;top:8px;left:10px;right:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;z-index:1000;pointer-events:none}
+.topbar button{pointer-events:auto}
+button{background:#202e3d;color:var(--text);border:1px solid #3a4e64;border-radius:8px;padding:8px 11px;cursor:pointer;font:inherit}
+button:hover{background:#2b4055}
+button:active{transform:translateY(1px)}
+.zoom{font-size:19px;width:40px;min-width:40px;padding:5px 0;text-align:center}
+.toggle.on{background:#1767ad;border-color:#277fc8}
+.status{position:absolute;bottom:10px;left:10px;padding:7px 10px;background:#111923dd;border:1px solid var(--line);border-radius:7px;color:#a8b8ca;font-size:11px;z-index:1000;pointer-events:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel{position:absolute;top:0;bottom:0;left:0;width:min(300px,88vw);z-index:1100;background:#17212df5;border-right:1px solid var(--line);padding:12px;overflow:auto;transform:translateX(-102%);transition:transform .2s;box-shadow:10px 0 30px #0005}
+.panel.open{transform:translateX(0)}
+.panel.right{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(102%);box-shadow:-10px 0 30px #0005}
+.panel.right.open{transform:translateX(0)}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+h3{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:5px 0}
+.close{width:30px;height:30px;padding:0;font-size:22px;line-height:1}
+.tool{width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:10px;margin:4px 0;border:1px solid transparent;border-radius:8px;background:transparent}
+.tool.active{background:#22384e;border-color:#426484}.tool b{width:22px;text-align:center;color:#9ccaff}
+.note,.empty{font-size:12px;line-height:1.5;color:var(--muted);margin-top:14px}
+.field{display:flex;flex-direction:column;gap:6px;margin:12px 0;color:var(--muted);font-size:12px}
+input[type=color]{width:100%;height:38px;background:#202c3a;border:1px solid var(--line);border-radius:7px;padding:3px}
+input[type=text],input[type=password]{width:100%;padding:9px;background:#101720;border:1px solid var(--line);border-radius:7px;color:var(--text)}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.action{width:100%;margin:5px 0}
+.obj{padding:8px;border:1px solid var(--line);border-radius:7px;display:flex;justify-content:space-between;gap:5px;align-items:center;margin:5px 0}
+.obj.sel{border-color:#4da3ff;background:#1b2e42}
+.obj small{color:var(--muted)}
+.obj .mini{display:flex;gap:4px}
+.obj .mini button{padding:4px 7px;font-size:12px}
+.fab{position:absolute;z-index:1050;bottom:16px;right:12px;width:46px;height:46px;border-radius:50%;font-size:19px;padding:0;box-shadow:0 5px 18px #0006}
+.fab.props{bottom:70px}
+#finishShape{display:none;position:absolute;z-index:1050;bottom:18px;left:50%;transform:translateX(-50%);width:54px;height:54px;border-radius:50%;font-size:28px;padding:0;background:#1767ad;border:2px solid #a9d5ff;box-shadow:0 5px 20px #0008}
+#finishShape.visible{display:block}
+.toast{position:absolute;left:50%;bottom:80px;transform:translateX(-50%);background:#1d2a38;border:1px solid var(--line);padding:9px 14px;border-radius:9px;z-index:1500;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+.hint{position:absolute;left:50%;top:100px;transform:translateX(-50%);background:#1d2a38ee;border:1px solid var(--line);padding:6px 12px;border-radius:8px;font-size:12px;color:#cfe0f2;z-index:1050;pointer-events:none;transition:opacity .25s;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+.hint.hide{opacity:0}
+.range-val{float:right;color:var(--text);font-variant-numeric:tabular-nums}
+.modal-back{position:absolute;inset:0;background:#000a;z-index:1200;display:none;align-items:center;justify-content:center}
+.modal-back.open{display:flex}
+.modal{background:#141c26;border:1px solid var(--line);border-radius:14px;padding:18px;width:min(400px,92vw)}
+.modal h2{font-size:16px;margin:0 0 10px}
+.modal .row{display:flex;gap:8px;margin-top:12px}
+.modal .row button{flex:1}
+.layers-wrap{position:relative;pointer-events:auto}
+.layers-panel{position:absolute;top:calc(100% + 6px);right:0;z-index:1001;background:#17212df0;border:1px solid var(--line);border-radius:10px;padding:10px;display:none;min-width:190px}
+.layers-panel.open{display:block}
+.layers-panel h4{margin:6px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted)}
+.layers-panel button{display:block;width:100%;text-align:left;margin:3px 0}
+.date-btn{background:#1c6b3a;border:1px solid #2a8f52;color:#eaffef;font-weight:700;border-radius:10px;padding:7px 11px;cursor:pointer;z-index:1001;pointer-events:auto}
+.date-btn:hover{background:#237a44}
+.cal-back{position:absolute;inset:0;background:#000a;z-index:1300;display:none;align-items:center;justify-content:center}
+.cal-back.open{display:flex}
+.cal{background:#141c26;border:1px solid var(--line);border-radius:14px;padding:14px;width:min(340px,92vw)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-weight:700}
+.cal-head button{padding:4px 10px;font-size:14px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.cal-grid .wd{color:var(--muted);font-size:11px;padding:4px 0}
+.cal-grid .day{padding:8px 0;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.cal-grid .day:hover{background:#22384e}
+.cal-grid .day.today{border-color:#ffd166;color:#ffd166}
+.cal-grid .day.disabled{opacity:.3;cursor:not-allowed;pointer-events:none}
+.cal-grid .day.empty{visibility:hidden}
+.cal-grid .day.has{box-shadow:inset 0 -3px 0 #4da3ff}
+select{width:100%;padding:9px;background:#101720;border:1px solid var(--line);border-radius:7px;color:var(--text);font:inherit}
+.fbtn{display:block;text-align:center;padding:8px 11px;background:#202e3d;border:1px solid #3a4e64;border-radius:8px;cursor:pointer;margin:5px 0}
+.fbtn:hover{background:#2b4055}
+.lrow{display:flex;align-items:center;gap:6px;padding:8px;border:1px solid var(--line);border-radius:8px;background:#1b2735}
+.lrow.act{border-color:#4da3ff;background:#1b2e42}
+.lrow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lrow small{color:var(--muted)}
+.lrow button{padding:4px 8px;font-size:13px}
+.lpick{display:flex;flex-direction:column;gap:6px}
+.lpick button{text-align:left}
+.zlist{margin:4px 0 6px 12px;display:flex;flex-direction:column;gap:3px}
+.zitem{text-align:left;padding:6px 8px;font-size:13px;border-radius:6px;background:transparent;border:1px solid transparent;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+.zitem.sel{background:#22384e;border-color:#426484}
+.zitem.dim{opacity:.45}
+.lrow .lex{width:26px;padding:4px 0;text-align:center}
+.lrow .nm{cursor:pointer}
+.lrow.hid .nm{opacity:.5}
+#layersTree .lrow .nm{white-space:normal;word-break:break-word;line-height:1.25}
+#layersTree .lrow button{flex:none}
+.undo-bar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:1600;display:none;align-items:center;gap:12px;background:#8a2b2b;border:1px solid #e25a5a;color:#fff;padding:10px 14px;border-radius:12px;box-shadow:0 8px 28px #000a;max-width:94vw}
+.undo-bar.show{display:flex}
+.undo-bar button{background:#fff;color:#8a2b2b;border:0;font-weight:800;padding:6px 12px;border-radius:8px}
+.viewer-hide{display:none !important}
+.my-save-btn{position:absolute;top:126px;right:10px;z-index:1001;background:#1c6b3a;border:1px solid #2a8f52;color:#eaffef;border-radius:10px;padding:8px 11px;font-weight:700;cursor:pointer}
+.my-save-btn:hover{background:#237a44}
+.my-exit-modal{position:absolute;inset:0;background:#000a;z-index:1400;display:none;align-items:center;justify-content:center}
+.my-exit-modal.open{display:flex}
+.my-exit-card{background:#141c26;border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,92vw)}
+.my-exit-card h2{font-size:17px;margin:0 0 10px}
+.my-exit-card p{font-size:12px;color:var(--muted);margin:0 0 10px}
+.my-exit-card .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.my-exit-card .row button{flex:1;min-width:100px}
+.my-exit-card .row .top{flex-basis:100%}
+.edge-modal{position:absolute;inset:0;background:#000a;z-index:1450;display:none;align-items:center;justify-content:center}
+.edge-modal.open{display:flex}
+.edge-card{background:#141c26;border:1px solid var(--line);border-radius:14px;padding:18px;width:min(360px,92vw)}
+.edge-card h2{font-size:17px;margin:0 0 10px}
+.edge-card p{font-size:12px;color:var(--muted);margin:0 0 10px}
+.edge-card .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.edge-card .row button{flex:1;min-width:120px}
+.proj-modal{position:absolute;inset:0;background:#000a;z-index:1460;display:none;align-items:center;justify-content:center}
+.proj-modal.open{display:flex}
+.proj-card{background:#141c26;border:1px solid var(--line);border-radius:14px;padding:16px;width:min(420px,92vw);max-height:84dvh;display:flex;flex-direction:column;gap:10px}
+.proj-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.proj-head h2{font-size:17px;margin:0}
+.proj-list{overflow:auto;display:flex;flex-direction:column;gap:8px;min-height:40px}
+.proj-item{padding:12px;border:1px solid var(--line);border-radius:10px;background:#1b2735;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.proj-item:active{background:#22384e}
+.proj-item b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.proj-item small{color:var(--muted)}
+.proj-tip{font-size:11px;color:var(--muted);margin:0;text-align:center}
+.proj-card h2.t{font-size:17px;margin:0}
+.proj-card p{font-size:12px;color:var(--muted);margin:0}
+.proj-card .row{display:flex;gap:8px;flex-wrap:wrap}
+.proj-card .row button{flex:1;min-width:110px}
+#menu{justify-content:flex-start;overflow:auto;padding-top:60px}
+.menu-card{margin:auto 0;box-shadow:0 0 0 1px #4da3ff33,0 0 26px #4da3ff40,0 20px 60px #0008}
+.menu-title span{text-shadow:0 0 6px #4da3ff,0 0 16px #4da3ff,0 0 32px #1767ad;animation:neon 3.2s ease-in-out infinite}
+@keyframes neon{0%,100%{text-shadow:0 0 6px #4da3ff,0 0 16px #4da3ff,0 0 32px #1767ad}50%{text-shadow:0 0 4px #4da3ff,0 0 10px #4da3ff,0 0 20px #1767ad}}
+.logo span{text-shadow:0 0 8px #4da3ff88}
+.menu-about{font-size:13px;line-height:1.5;color:#cfe0f2;border:1px solid #4da3ff55;border-radius:12px;padding:12px;background:#0f1a26;box-shadow:inset 0 0 18px #4da3ff14,0 0 14px #4da3ff22}
+.menu-about p{margin:8px 0 6px}
+.menu-about ul{margin:0;padding-left:18px}
+.menu-about li{margin:3px 0}
+.neon-chip{display:inline-block;padding:4px 10px;border-radius:20px;border:1px solid #ffd166;color:#ffd166;font-weight:700;font-size:12px;text-shadow:0 0 8px #ffd166;box-shadow:0 0 12px #ffd16655,inset 0 0 10px #ffd16622}
+.info-card{position:absolute;left:50%;transform:translateX(-50%);bottom:12px;width:min(380px,94vw);max-height:62dvh;overflow:auto;z-index:1150;background:#141c26f2;border:1px solid var(--ac,#4da3ff);border-left-width:5px;border-radius:14px;padding:12px 14px;box-shadow:0 0 18px color-mix(in srgb,var(--ac,#4da3ff) 45%,transparent),0 12px 40px #000a;display:none}
+.info-card.open{display:block}
+.info-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.info-head b{font-size:16px;line-height:1.3;word-break:break-word}
+.info-metric{margin-top:6px;color:#9ccaff;font-weight:700;font-size:13px}
+.info-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.info-actions button{padding:6px 10px;font-size:12px}
+.custom-point-icon{background:transparent;border:0}.custom-map-point{border:2px solid #3979b9;border-radius:50%;overflow:hidden;background:#17212d;box-shadow:0 1px 5px #000b;display:flex;align-items:center;justify-content:center}.custom-map-point img{width:100%;height:100%;object-fit:cover;display:block}
+.info-photo{margin-top:10px}
+.info-photo img{width:100%;max-height:280px;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block}
+.info-desc{margin-top:10px;font-size:13px;line-height:1.5;color:#cfe0f2;white-space:pre-wrap;word-break:break-word}
+.info-desc.empty{color:var(--muted)}
+.wc-label{background:#0d1620e6;border:1px solid #4da3ff;color:#e8eef6;border-radius:6px;padding:2px 7px;font-weight:700;font-size:12px;box-shadow:0 0 10px #4da3ff88;white-space:nowrap}
+.mini-btn{display:inline-block;padding:6px 9px;font-size:12px;border-radius:8px;background:#202e3d;border:1px solid #3a4e64;color:var(--text);cursor:pointer}
+.photo-row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.photo-prev{width:100%;max-height:150px;object-fit:cover;border-radius:8px;border:1px solid var(--line);margin-top:4px}
+textarea{width:100%;min-height:84px;padding:9px;background:#101720;border:1px solid var(--line);border-radius:7px;color:var(--text);font:inherit;resize:vertical}
+.cpick{display:flex;flex-direction:column;align-items:center;gap:8px}
+.cwheel-wrap{position:relative;width:200px;height:200px;touch-action:none}
+#colorWheel{width:200px;height:200px;border-radius:50%;display:block;touch-action:none;box-shadow:0 0 0 2px #3a4e64,0 0 16px #4da3ff33}
+.cmark{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #000a,0 2px 6px #000a;pointer-events:none}
+.cswatches{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.cswatches button{width:26px;height:26px;padding:0;border-radius:50%;border:2px solid #ffffff55}
+.cinfo{display:flex;align-items:center;gap:8px;font-variant-numeric:tabular-nums;color:var(--text)}
+.cinfo i{display:inline-block;width:26px;height:26px;border-radius:8px;border:1px solid #ffffff66}
+@media(min-width:850px){.panel{width:260px}.panel.right{width:260px}}
+@media(max-width:600px){.menu-actions{top:10px;right:10px;gap:5px}.menu-date{font-size:11px;padding:7px 8px}.share-btn{font-size:12px;padding:7px 9px}.topbar{gap:4px}.topbar button{padding:7px 9px;font-size:13px}.zoom{width:36px;min-width:36px;padding:4px 0}.status{bottom:70px;font-size:10px}.my-save-btn{top:112px}}
+
+/* Photo-area capture tool */
+.photo-overlay{position:absolute;inset:0;z-index:850;display:none;pointer-events:none;overflow:hidden}
+.photo-overlay.active{display:block}
+.photo-frame{position:absolute;left:50%;top:50%;width:280px;height:190px;transform:translate(-50%,-50%) rotate(0deg);border:2px solid #8fd0ff;background:#8fcaff26;box-shadow:0 0 0 9999px #0003,0 0 18px #4da3ff88;pointer-events:auto;touch-action:none;cursor:move}
+.photo-frame:after{content:"";position:absolute;inset:0;border:1px dashed #ffffff99;pointer-events:none}
+.photo-handle{position:absolute;width:22px;height:22px;border:2px solid #fff;background:#1767ad;border-radius:7px;box-shadow:0 2px 8px #000a;z-index:2;touch-action:none}
+.photo-rotate{right:-12px;top:-12px;border-radius:50%;cursor:grab}
+.photo-resize{left:-12px;bottom:-12px;cursor:nwse-resize}
+.photo-center{position:absolute;left:50%;top:50%;width:12px;height:12px;border:2px solid #fff;background:#1767ad;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 0 5px #1767ad55;pointer-events:none}
+.photo-hint{position:absolute;top:62px;left:50%;transform:translateX(-50%);z-index:1002;background:#111923eF;border:1px solid #4da3ff;border-radius:9px;padding:7px 10px;font-size:11px;color:#e8eef6;max-width:92%;text-align:center;pointer-events:none}
+.photo-shot{position:absolute;right:12px;bottom:18px;z-index:1003;background:#1767ad;border:1px solid #8fcaff;color:white;font-weight:800;border-radius:12px;padding:12px 15px;box-shadow:0 5px 18px #0008}
+.photo-quality{display:flex;gap:7px;flex-wrap:wrap;margin:12px 0}
+.photo-quality button{flex:1;min-width:65px;padding:10px 7px;font-weight:800}
+.photo-quality button.active{background:#1767ad;border-color:#8fcaff}
+.photo-small{font-size:11px;color:var(--muted);line-height:1.45}
+.photo-modal-actions{display:flex;gap:8px;margin-top:12px}
+.photo-modal-actions button{flex:1}
+
+</style>
+</head>
+<body>
+<header><div class="logo"><span>WAR COLAPS</span> / MAP STUDIO</div><div class="ver">0.9.3</div></header>
+<main>
+<section id="menu">
+  <div class="menu-actions"><button class="share-btn" id="shareSiteBtn" type="button">↗ Поделиться</button><div class="menu-date" id="menuDate">—</div></div>
+  <div class="menu-card">
+    <div class="menu-title"><span>WAR COLAPS</span> MAP STUDIO</div>
+    <div class="menu-about">
+      <span class="neon-chip">🛠 Карта ещё делается</span>
+      <p><b>War Colaps</b> — интерактивная карта конфликтов. Здесь собирается ситуация по регионам.</p>
+      <ul>
+        <li>Региональные конфликты и конфликты по всему миру.</li>
+        <li>Зоны, границы и линии с названиями, описаниями и фото.</li>
+        <li>Нажми на зону — название, описание, фото и площадь в км² (у линии — длина).</li>
+        <li>Основную карту меняют только админы, остальные смотрят.</li>
+        <li>«Своя карта» — твои проекты: рисуешь и сохраняешь на этом устройстве.</li>
+      </ul>
+    </div>
+    <button class="mbtn green" id="btnMainView">🗺 Смотреть основную карту <small>Просмотр (без редактирования)</small></button>
+    <button class="mbtn blue" id="btnMyMap">✏️ Своя карта <small>Твои проекты · рисование · сохранение</small></button>
+    <button class="mbtn red" id="btnAdminEdit">🔒 Админ-редактор основной карты <small>Пароль админа</small></button>
+  </div>
+  <div style="text-align:center;color:var(--muted);font-size:11px;padding:4px 0 10px">Спутник: Esri World Imagery · Карта: OpenStreetMap</div>
+</section>
+
+<section id="map" class="hidden"></section>
+<div id="photoOverlay" class="photo-overlay" aria-hidden="true">
+  <div id="photoHint" class="photo-hint">Нажми на карту, чтобы поставить рамку. Центр — перемещение · ↻ — поворот · угол — размер</div>
+  <div id="photoFrame" class="photo-frame">
+    <div id="photoRotate" class="photo-handle photo-rotate" title="Повернуть">↻</div>
+    <div id="photoResize" class="photo-handle photo-resize" title="Изменить размер"></div>
+    <div class="photo-center"></div>
+  </div>
+  <button id="photoShot" class="photo-shot" type="button">📷 Сделать фото</button>
+</div>
+<div id="photoExportBack" class="modal-back">
+  <div class="modal">
+    <h2>Скачать снимок карты</h2>
+    <div class="photo-small">Выбери разрешение итогового изображения. Если исходные тайлы карты меньше выбранного размера, изображение будет увеличено программно.</div>
+    <div class="photo-quality" id="photoQuality">
+      <button type="button" data-quality="1280">720p</button>
+      <button type="button" data-quality="1920" class="active">1080p</button>
+      <button type="button" data-quality="2560">2K</button>
+      <button type="button" data-quality="3840">4K</button>
+    </div>
+    <div class="photo-small" id="photoQualityInfo">1080p · длинная сторона 1920 px</div>
+    <div class="photo-modal-actions"><button id="photoCancel" type="button">Отмена</button><button id="photoDownload" type="button" class="toggle on">Скачать PNG</button></div>
+  </div>
+</div>
+
+<div class="topbar" id="topbar" style="display:none">
+  <button class="date-btn" id="dateBtn">—</button>
+  <button id="unlockBtn" style="display:none;pointer-events:auto;border-color:#c24242">🔒 Разрешить правку дня</button>
+  <button id="openTools" class="admin-only">☰ Инструменты</button>
+  <button class="zoom" id="zoomOut">−</button><button class="zoom" id="zoomIn">＋</button>
+  <button id="undo" class="admin-only">↶</button><button id="redo" class="admin-only">↷</button>
+  <button id="snapToggle" class="toggle on admin-only">🧲 Магнит</button>
+  <button id="layersSideBtn">🗂 Слои</button>
+  <span class="layers-wrap">
+    <button id="layersBtn" style="pointer-events:auto">🗺 Карта</button>
+    <div class="layers-panel" id="layersPanel">
+      <h4>Карта</h4>
+      <button data-layer="sat" class="toggle on">Спутник</button>
+      <button data-layer="osm">Карта (OSM)</button>
+    </div>
+  </span>
+  <button id="backToMenu">← Меню</button>
+</div>
+
+<button class="my-save-btn" id="mySaveBtn" style="display:none">✓ Сохранить карту</button>
+
+<div class="status" id="status" style="display:none">Загрузка…</div>
+<div class="hint hide" id="hint"></div>
+<div class="toast" id="toast"></div>
+<div class="undo-bar" id="undoBar"><span id="undoText"></span><button id="undoBtn">ВЕРНУТЬ</button></div>
+<div class="info-card" id="infoCard">
+  <div class="info-head"><b id="infoTitle"></b><button class="close" id="infoClose">×</button></div>
+  <div class="info-metric" id="infoMetric"></div>
+  <div class="info-actions"><button id="infoPhotoBtn">🖼 Фото</button><button id="infoLabelBtn">👁 Название на карте</button></div>
+  <div class="info-photo" id="infoPhoto"></div>
+  <div class="info-desc" id="infoDesc"></div>
+</div>
+<button class="fab props admin-only" id="propsFab" style="display:none">⚙</button>
+<button class="fab admin-only" id="toolsFab" style="display:none">☰</button>
+<button id="finishShape" aria-label="Завершить фигуру">＋</button>
+
+<div class="login-square" id="loginSquare" title="Вход / токен">🔐</div>
+<div class="admin-dot" id="adminDot" title="Админ"></div>
+
+<aside class="panel" id="toolsPanel">
+  <div class="panel-head"><h3>Инструменты</h3><button class="close" id="closeTools">×</button></div>
+  <button class="tool active" data-tool="select"><b>↖</b> Просмотр / камера</button>
+  <button class="tool" data-tool="move"><b>✥</b> Переместить</button>
+  <button class="tool" data-tool="area"><b>⬡</b> Область</button>
+  <button class="tool" data-tool="line"><b>／</b> Линия</button>
+  <button class="tool" data-tool="point"><b>●</b> Точка</button>
+  <button class="tool" data-tool="photo"><b>▣</b> Фото-режим <small style="display:block;color:var(--muted);font-weight:400">Выделить участок карты и скачать снимок</small></button>
+  <h3 style="margin-top:20px">Слои и файлы</h3>
+  <button class="action" id="openLayerMgr">🗂 Слои (панель слева)</button>
+  <label class="fbtn">⇩ Импорт KMZ / KML<input id="importKml" type="file" accept=".kmz,.kml,application/vnd.google-earth.kmz,application/vnd.google-earth.kml+xml" hidden></label>
+  <button class="action" id="openExport">⇪ Экспорт / копировать…</button>
+  <button class="action" id="pasteClip">📥 Вставить скопированное</button>
+  <h3 style="margin-top:20px">Магнит</h3>
+  <label class="field">Сила магнита (радиус, px)<span class="range-val" id="snapVal">14</span>
+    <input id="snapRadius" type="range" min="4" max="60" step="1" value="14">
+  </label>
+  <div id="syncBox"><h3 style="margin-top:20px">Синхронизация</h3>
+  <button class="action" id="saveMainJson">↓ Скачать main-map.json</button>
+  <button class="action" id="uploadMainGithub">⇪ Сохранить в репозиторий</button>
+  <button class="action" id="reloadMainJson">⟳ Загрузить из репозитория</button>
+  <div class="note">Админ рисует → автосохранение в историю по датам. Кнопка «Сохранить в репозиторий» пишет main-map.json через GitHub API (нужен токен в 🔐).</div></div>
+</aside>
+<aside class="panel" id="layersSide">
+  <div class="panel-head"><h3>Слои</h3><button class="close" id="closeLayersSide">×</button></div>
+  <div id="layersTree"></div>
+  <div id="layersEdit" style="display:none">
+    <button class="action" id="layerAdd">➕ Добавить слой</button>
+    <button class="action" id="layerColors">🎨 Активный слой — по цветам</button>
+    <div class="note" id="layersHint"></div>
+  </div>
+</aside>
+<aside class="panel right" id="propsPanel">
+  <div class="panel-head"><h3>Свойства</h3><button class="close" id="closeProps">×</button></div>
+  <div class="note" id="metricInfo" style="margin:0 0 4px"></div>
+  <label class="field">Название<input id="name" type="text"></label>
+  <div class="field">Слой<button type="button" class="mini-btn" id="layerMoveBtn" style="text-align:left;padding:9px">📂 —</button></div>
+  <div class="field">Фото
+    <div class="photo-row">
+      <button type="button" class="mini-btn" id="photoUrlBtn">🔗 Ссылка</button>
+      <label class="mini-btn">📷 С телефона<input type="file" id="photoFile" accept="image/*" hidden></label>
+      <button type="button" class="mini-btn" id="photoClear">✕</button>
+    </div>
+    <img id="photoPrev" class="photo-prev" alt="" hidden>
+  </div>
+  <label class="field">Описание<textarea id="desc" placeholder="Что здесь происходит…"></textarea></label>
+  <div class="field">Цвет
+    <input id="color" type="hidden" value="#3979b9">
+    <div class="cpick">
+      <div class="cwheel-wrap"><canvas id="colorWheel" width="200" height="200"></canvas><div class="cmark" id="colorMark"></div></div>
+      <input id="colorVal" type="range" min="0" max="100" step="1" value="100" aria-label="Яркость">
+      <div class="cswatches" id="colorSwatches"></div>
+      <div class="cinfo"><i id="colorPrev"></i><span id="colorHex">#3979b9</span></div>
+    </div>
+  </div>
+  <label class="field" id="fFill">Прозрачность заливки<span class="range-val" id="foVal">50</span>
+    <input id="fillOp" type="range" min="0" max="100" step="5" value="50">
+  </label>
+  <label class="field" id="fSw">Толщина грани (px, 0 — без)<span class="range-val" id="swVal">2</span>
+    <input id="strokeWidth" type="range" min="0" max="20" step="0.1" value="2">
+  </label>
+  <label class="field" id="fPr">Размер точки (px)<span class="range-val" id="prVal">9</span>
+    <input id="pointRadius" type="range" min="2" max="30" step="1" value="9">
+  </label>
+  <button class="action" id="apply">Применить</button>
+  <button class="action" id="editZoneBtn">✎ Редактировать зону</button>
+  <button class="action" id="addHoleBtn">⭕ Добавить дыру</button>
+  <button class="action" id="deleteObj">Удалить объект</button>
+  <h3 style="margin-top:20px">Объекты</h3>
+  <div id="objects"><div class="empty">Пока объектов нет.</div></div>
+  <h3 style="margin-top:20px">Проект</h3>
+  <button class="action" id="save">↓ Скачать JSON (текущая дата)</button>
+  <label class="filebtn action" style="display:block;text-align:center">↑ Загрузить JSON<input id="load" type="file" accept=".json,application/json" hidden></label>
+</aside>
+
+<div class="modal-back" id="modalPass">
+  <div class="modal">
+    <h2>Вход / токен</h2>
+    <label class="field">Пароль админа<input id="passInput" type="password" placeholder="пароль"></label>
+    <label class="field">GitHub Token (необязательно)<input id="tokenInput" type="password" placeholder="ghp_..."></label>
+    <label class="field">Репозиторий (owner/repo)<input id="repoInput" type="text" placeholder="WarColaps/WARcolaps-Map-Editor-"></label>
+    <div class="row"><button id="passCancel">Отмена</button><button id="passOk" class="toggle on">Войти</button></div>
+    <div class="row"><button id="logoutBtn" style="flex:1">Выйти / очистить</button></div>
+  </div>
+</div>
+
+<div class="cal-back" id="calBack">
+  <div class="cal">
+    <div class="cal-head">
+      <button id="calPrev">◀</button>
+      <span id="calTitle">—</span>
+      <button id="calNext">▶</button>
+    </div>
+    <div class="cal-grid" id="calGrid"></div>
+    <div class="row" style="margin-top:10px"><button id="calToday" style="flex:1">Сегодня (доступно)</button></div>
+  </div>
+</div>
+
+<div class="my-exit-modal" id="myExitModal">
+  <div class="my-exit-card">
+    <h2>Выйти из своей карты?</h2>
+    <p>Изменения с последнего сохранения будут потеряны, если выйти без сохранения.</p>
+    <div class="row">
+      <button class="top" id="myExitContinue">▶ Продолжить делать</button>
+      <button id="myExitSave">💾 Сохранить</button>
+      <button id="myExitDiscard">✖ Выйти без сохранения</button>
+    </div>
+  </div>
+</div>
+
+<div class="proj-modal" id="projModal">
+  <div class="proj-card">
+    <div class="proj-head"><h2>Мои проекты</h2><button class="close" id="projClose">×</button></div>
+    <button class="mbtn blue" id="projNew">➕ Сделать ещё один</button>
+    <div class="proj-list" id="projList"></div>
+    <p class="proj-tip">Нажми — открыть · Зажми — переименовать / удалить</p>
+  </div>
+</div>
+
+<div class="proj-modal" id="projActions">
+  <div class="proj-card">
+    <h2 class="t" id="projActTitle">Проект</h2>
+    <div class="row">
+      <button id="projRename">✏️ Переименовать</button>
+      <button id="projExport">↓ Скачать JSON</button>
+      <button class="mbtn red" id="projDelete">🗑 Удалить</button>
+      <button id="projActCancel" style="flex-basis:100%">Отмена</button>
+    </div>
+  </div>
+</div>
+
+<div class="proj-modal" id="layerPick">
+  <div class="proj-card">
+    <h2 class="t" id="layerPickTitle">В какой слой?</h2>
+    <div class="proj-list lpick" id="layerPickList"></div>
+    <button id="layerPickCancel">Отмена</button>
+  </div>
+</div>
+
+<div class="proj-modal" id="exportModal">
+  <div class="proj-card">
+    <div class="proj-head"><h2>Экспорт / копировать</h2><button class="close" id="exportClose">×</button></div>
+    <label class="field">Что взять<select id="expScope"></select></label>
+    <div class="row">
+      <button id="expCopy">📋 Копировать</button>
+      <button id="expKmz">⇩ KMZ</button>
+      <button id="expKml">⇩ KML</button>
+    </div>
+    <p class="proj-tip">«Копировать» кладёт в буфер приложения. Потом можно вставить в другую карту: «📥 Вставить скопированное».</p>
+  </div>
+</div>
+
+<div class="proj-modal" id="nameModal">
+  <div class="proj-card">
+    <h2 class="t" id="nameTitle">Название</h2>
+    <input id="nameInput" type="text" maxlength="60" autocomplete="off">
+    <div class="row">
+      <button id="nameCancel">Отмена</button>
+      <button id="nameOk" class="toggle on">Готово</button>
+    </div>
+  </div>
+</div>
+
+<div class="proj-modal" id="confirmModal">
+  <div class="proj-card">
+    <h2 class="t" id="confirmTitle">Точно?</h2>
+    <p id="confirmText"></p>
+    <div class="row">
+      <button id="confirmCancel">Отмена</button>
+      <button id="confirmOk" class="mbtn red">Удалить</button>
+    </div>
+  </div>
+</div>
+
+<div class="edge-modal" id="edgeModal">
+  <div class="edge-card">
+    <h2>Грань</h2>
+    <p id="edgeInfo">—</p>
+    <div class="row">
+      <button id="edgeDelete">🗑 Удалить точку</button>
+      <button id="edgeAdd">➕ Добавить точку (посередине)</button>
+      <button id="edgeCancel" style="flex-basis:100%">Отмена</button>
+    </div>
+  </div>
+</div>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+(function(){
+"use strict";
+
+const PASS_SALT = "8882ef66cc14995c45ae8110b3878dbd";
+const PASS_HASH = "9ffc4088b9192cee502dac4d7542dbaaba0e2dd66b7a9e77bc2c3e78e27308bb";
+const PASS_ITER = 300000;
+const hexToBytes = hex => new Uint8Array(hex.match(/../g).map(b=>parseInt(b,16)));
+async function pbkdf2Hex(str){
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(str), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256", salt:hexToBytes(PASS_SALT), iterations:PASS_ITER}, key, 256);
+  return [...new Uint8Array(bits)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+let map, layerSat, layerOsm, activeTileLayer;
+let shapeLayer = null, draftLayer = null;
+let items = [];
+let selected = -1, editingItem = -1, editingVertex = -1;
+let tool = "select";
+let points = [];
+let history = [], redoHistory = [];
+let snapOn = true, snapRadiusPx = 14;
+let isAdmin = false;
+let mode = "view";
+let currentDate = new Date();
+let pickCycle = { i: -1, idx: 0 };
+let holeModeFor = -1;
+let curProj = null, savedItems = [], dirty = false;
+let pendingPhoto = undefined, nameMax = 60;
+let photoCenter = null, photoWidth = 280, photoHeight = 190, photoAngle = 0, photoQuality = 1080, photoDrag = null;
+let mapLayers = [{id:"base",name:"Основной"}], layerHidden = new Set(), activeLayer = "base", savedLayers = [{id:"base",name:"Основной"}], clipMem = null;
+let dayIndex = null, dayCache = {}, fallbackDay = null, loadSeq = 0, loadOk = true, pastUnlocked = false, adminUnpushed = false, pushBusy = false;
+const labelSet = new Set();
+let projPressTimer = null, projLongFired = false, actionProjId = null, nameCb = null, confirmCb = null;
+
+const LS_MAIN = "wc_main_map_v89b";
+const LS_MY   = "wc_my_map_v89b";
+const LS_MY_SAVED = "wc_my_map_saved_v89b";
+const LS_HIST_PREFIX = "wc_history_";
+const LS_TOKEN = "wc_gh_token";
+const LS_REPO  = "wc_gh_repo";
+const LS_DRAFT = "wc_draft_v91_";
+const LS_PROJ_INDEX  = "wc_projects_index_v90";
+const LS_PROJ_PREFIX = "wc_project_v90_";
+
+const $ = id => document.getElementById(id);
+const menuEl = $("menu"), mapEl = $("map");
+const statusEl = $("status"), hintEl = $("hint"), toastEl = $("toast");
+const topbar = $("topbar");
+const toolsPanel = $("toolsPanel"), propsPanel = $("propsPanel");
+const objectsEl = $("objects");
+const adminDot = $("adminDot"), loginSquare = $("loginSquare");
+const finishBtn = $("finishShape");
+const snapVal = $("snapVal"), swVal = $("swVal"), prVal = $("prVal");
+const dateBtn = $("dateBtn");
+const layersBtn = $("layersBtn"), layersPanel = $("layersPanel");
+const editZoneBtn = $("editZoneBtn");
+const addHoleBtn = $("addHoleBtn");
+const mySaveBtn = $("mySaveBtn");
+const myExitModal = $("myExitModal");
+const edgeModal = $("edgeModal");
+
+function toast(msg){toastEl.textContent=msg;toastEl.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.classList.remove("show"),1600)}
+function hint(msg){if(!msg){hintEl.classList.add("hide");return}hintEl.textContent=msg;hintEl.classList.remove("hide");clearTimeout(hint._t);hint._t=setTimeout(()=>hintEl.classList.add("hide"),2600)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function saveHistory(){history.push(JSON.stringify({items,layers:mapLayers}));if(history.length>60)history.shift();redoHistory.length=0;dirty=true}
+function clampLatLng(ll){ ll.lat = Math.max(-85, Math.min(85, ll.lat)); ll.lng = Math.max(-180, Math.min(180, ll.lng)); return ll; }
+
+function kyivNow(){ return new Date(new Date().toLocaleString("en-US", {timeZone:"Europe/Kyiv"})); }
+function kyivDateKey(d){ const y=d.getFullYear(), m=String(d.getMonth()+1).padStart(2,"0"), dd=String(d.getDate()).padStart(2,"0"); return `${y}-${m}-${dd}`; }
+function kyivTodayKey(){ return kyivDateKey(kyivNow()); }
+function maxAvailableKey(){
+  const now = kyivNow();
+  const d = new Date(now.getTime());
+  if(now.getHours() < 12) d.setDate(d.getDate()-1);
+  return kyivDateKey(d);
+}
+function isAllowedDateKey(key){ return key <= maxAvailableKey(); }
+
+function borderColorFromFill(hex, amount){
+  try{
+    hex = (hex || "#3979b9").replace("#","");
+    if(hex.length===3) hex = hex.split("").map(x=>x+x).join("");
+    const r = parseInt(hex.substr(0,2),16), g = parseInt(hex.substr(2,2),16), b = parseInt(hex.substr(4,2),16);
+        const f = 1 + (amount===undefined ? -0.35 : amount);
+        const nr = Math.max(0, Math.min(255, Math.round(r*f)));
+    const ng = Math.max(0, Math.min(255, Math.round(g*f)));
+    const nb = Math.max(0, Math.min(255, Math.round(b*f)));
+    return "#" + [nr,ng,nb].map(v=>v.toString(16).padStart(2,"0")).join("");
+  }catch(e){ return "#a9c9e8"; }
+}
+
+function iterTargets(){
+  const out=[];
+  for(let i=0;i<items.length;i++){
+    const it=items[i]; if(isHiddenItem(it)) continue;
+    if(it.type==="area"){
+      const pts=it.points;
+      for(let j=0;j<pts.length;j++){
+        out.push({type:"vertex",x:pts[j].lng,y:pts[j].lat,itemIndex:i,pointIndex:j,priority:3});
+        const a=pts[j], b=pts[(j+1)%pts.length];
+        out.push({type:"edge",ax:a.lng,ay:a.lat,bx:b.lng,by:b.lat,itemIndex:i,edgeIndex:j,priority:2});
+      }
+    }
+  }
+  for(let i=0;i<items.length;i++){
+    const it=items[i]; if(isHiddenItem(it)) continue;
+    if(it.type==="line"){
+      const pts=it.points;
+      for(let j=0;j<pts.length;j++){
+        out.push({type:"vertex",x:pts[j].lng,y:pts[j].lat,itemIndex:i,pointIndex:j,priority:2});
+        if(j<pts.length-1){
+          const a=pts[j], b=pts[j+1];
+          out.push({type:"edge",ax:a.lng,ay:a.lat,bx:b.lng,by:b.lat,itemIndex:i,edgeIndex:j,priority:1});
+        }
+      }
+    }
+  }
+  for(let i=0;i<items.length;i++){
+    const it=items[i]; if(isHiddenItem(it)) continue;
+    if(it.type==="point"){
+      out.push({type:"vertex",x:it.lng,y:it.lat,itemIndex:i,pointIndex:-1,priority:1});
+    }
+  }
+  return out;
+}
+function nearestOnSegment(p,a,b){
+  const dx=b.x-a.x, dy=b.y-a.y;
+  const len2=dx*dx+dy*dy;
+  if(len2===0)return{x:a.x,y:a.y,t:0};
+  let t=((p.x-a.x)*dx+(p.y-a.y)*dy)/len2;
+  t=Math.max(0,Math.min(1,t));
+  return{x:a.x+dx*t,y:a.y+dy*t,t};
+}
+function findSnap(worldPt, excludeItem=-1, excludeVertex=-1){
+  if(!snapOn) return null;
+  const z = map ? map.getZoom() : 5;
+  const pxPerDeg = 256 * Math.pow(2, z) / 360 * Math.cos(worldPt.lat * Math.PI/180);
+  const k = 1 / (pxPerDeg || 1);
+  const rvBase = snapRadiusPx * 1.2 * k;
+  const reBase = snapRadiusPx * 0.6 * k;
+  let best=null;
+  const targets=iterTargets();
+  for(const t of targets){
+    if(t.itemIndex===excludeItem && t.pointIndex===excludeVertex) continue;
+    const pr = t.priority || 1;
+    if(t.type==="vertex"){
+      const rv = rvBase * (pr>=3 ? 1.35 : pr===2 ? 1.15 : 1.0);
+      const d=Math.hypot(worldPt.lng-t.x, worldPt.lat-t.y);
+      if(d<=rv){
+        const score = d / rv - pr*0.15;
+        if(!best || score<best.score) best={score, x:t.x, y:t.y, type:"vertex", priority:pr, target:t};
+      }
+    } else {
+      const re = reBase * (pr>=2 ? 1.15 : 1.0);
+      const n=nearestOnSegment({x:worldPt.lng,y:worldPt.lat},{x:t.ax,y:t.ay},{x:t.bx,y:t.by});
+      const d=Math.hypot(worldPt.lng-n.x, worldPt.lat-n.y);
+      if(d<=re){
+        const score = d / re - pr*0.15;
+        if(!best || score<best.score) best={score, x:n.x, y:n.y, type:"edge", t:n.t, priority:pr, target:t};
+      }
+    }
+  }
+  return best;
+}
+
+function setPhotoMode(on){
+  const overlay=$("photoOverlay");
+  if(!overlay) return;
+  overlay.classList.toggle("active",!!on);
+  overlay.setAttribute("aria-hidden",on?"false":"true");
+  if(on){
+    if(map && !photoCenter) photoCenter=map.latLngToContainerPoint(map.getCenter());
+    updatePhotoFrame();
+    hint("Фото-режим: нажми на карту, затем настрой рамку и сделай снимок");
+  } else {
+    $("photoExportBack").classList.remove("open");
+    photoDrag=null;
+  }
+}
+function setPhotoCenter(pt){ photoCenter=L.point(pt); }
+function updatePhotoFrame(){
+  if(!map || !photoCenter) return;
+  const f=$("photoFrame");
+  f.style.left=photoCenter.x+"px"; f.style.top=photoCenter.y+"px";
+  f.style.width=photoWidth+"px"; f.style.height=photoHeight+"px";
+  f.style.transform=`translate(-50%,-50%) rotate(${photoAngle}deg)`;
+}
+function photoPointerStart(e,kind){
+  if(tool!=="photo") return;
+  e.preventDefault(); e.stopPropagation();
+  const rect=$("photoFrame").getBoundingClientRect();
+  const cx=rect.left+rect.width/2, cy=rect.top+rect.height/2;
+  photoDrag={kind,startX:e.clientX,startY:e.clientY,cx,cy,width:photoWidth,height:photoHeight,angle:photoAngle,startAngle:Math.atan2(e.clientY-cy,e.clientX-cx)*180/Math.PI};
+  try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}
+}
+function photoPointerMove(e){
+  if(!photoDrag || !map) return;
+  const d=photoDrag, dx=e.clientX-d.startX, dy=e.clientY-d.startY;
+  if(d.kind==="move"){
+    const mapRect=map.getContainer().getBoundingClientRect();
+    photoCenter=L.point(d.cx+dx-mapRect.left,d.cy+dy-mapRect.top);
+  } else if(d.kind==="rotate"){
+    const a=Math.atan2(e.clientY-d.cy,e.clientX-d.cx)*180/Math.PI;
+    photoAngle=((d.angle+a-d.startAngle)%360+360)%360;
+  } else if(d.kind==="resize"){
+    const rad=d.angle*Math.PI/180, localX=dx*Math.cos(rad)+dy*Math.sin(rad), localY=-dx*Math.sin(rad)+dy*Math.cos(rad);
+    photoWidth=Math.max(100,Math.min(1600,d.width-localX*1.5));
+    photoHeight=Math.max(80,Math.min(1200,d.height+localY*1.5));
+  }
+  updatePhotoFrame();
+}
+function photoPointerEnd(){photoDrag=null;}
+function openPhotoExport(){
+  if(!photoCenter){toast("Сначала поставь рамку на карту");return;}
+  $("photoQualityInfo").textContent=`${photoQuality===3840?"4K":photoQuality===2560?"2K":photoQuality===1920?"1080p":"720p"} · длинная сторона ${photoQuality}px`;
+  $("photoExportBack").classList.add("open");
+}
+async function downloadPhotoMap(){
+  if(!map || !photoCenter) return;
+  if(typeof window.html2canvas!=="function"){toast("Не загрузился модуль снимка. Проверь интернет");return;}
+  const btn=$("photoDownload"); btn.disabled=true; btn.textContent="Подготовка…";
+  const overlay=$("photoOverlay"), top=$("topbar"), status=$("status"), fab1=$("propsFab"), fab2=$("toolsFab"), finish=$("finishShape");
+  const prev={overlay:overlay.style.visibility,top:top.style.visibility,status:status.style.visibility,f1:fab1.style.visibility,f2:fab2.style.visibility,finish:finish.style.visibility};
+  try{
+    const mapEl0=map.getContainer();
+    overlay.style.visibility="hidden"; top.style.visibility="hidden"; status.style.visibility="hidden"; fab1.style.visibility="hidden"; fab2.style.visibility="hidden"; finish.style.visibility="hidden";
+    await new Promise(r=>setTimeout(r,120));
+    const shot=await html2canvas(mapEl0,{useCORS:true,allowTaint:false,backgroundColor:"#0b1520",scale:1,logging:false,removeContainer:true});
+    const ratio=photoAngle*Math.PI/180, c=Math.cos(ratio), sn=Math.sin(ratio);
+    const mapRect=mapEl0.getBoundingClientRect();
+    const centerX=photoCenter.x, centerY=photoCenter.y;
+    const srcW=photoWidth, srcH=photoHeight;
+    const maxSide=photoQuality, outW=Math.max(1,Math.round(maxSide*srcW/Math.max(srcW,srcH))), outH=Math.max(1,Math.round(maxSide*srcH/Math.max(srcW,srcH)));
+    const out=document.createElement("canvas"); out.width=outW; out.height=outH;
+    const ctx=out.getContext("2d"); ctx.fillStyle="#0b1520";ctx.fillRect(0,0,outW,outH);
+    ctx.translate(outW/2,outH/2); ctx.rotate(ratio);
+    ctx.drawImage(shot,centerX-srcW/2,centerY-srcH/2,srcW,srcH,-outW/2,-outH/2,outW,outH);
+    const blob=await new Promise((resolve,reject)=>out.toBlob(b=>b?resolve(b):reject(new Error("PNG export failed")),"image/png"));
+    const url=URL.createObjectURL(blob), a=document.createElement("a"); a.href=url; a.download=`war-colaps-map-${photoQuality}p.png`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),2000);
+    $("photoExportBack").classList.remove("open"); toast("Снимок карты скачивается");
+  }catch(err){console.error(err);toast("Не удалось сделать снимок. Попробуй уменьшить рамку или сменить слой");}
+  finally{
+    overlay.style.visibility=prev.overlay;top.style.visibility=prev.top;status.style.visibility=prev.status;fab1.style.visibility=prev.f1;fab2.style.visibility=prev.f2;finish.style.visibility=prev.finish;
+    btn.disabled=false;btn.textContent="Скачать PNG";
+  }
+}
+
+function initMap(){
+  if(map) return;
+  map = L.map("map", {
+    zoomControl:false, attributionControl:true, preferCanvas:true,
+    zoomAnimation:true, fadeAnimation:true, markerZoomAnimation:true,
+    zoomSnap:0, zoomDelta:1, wheelPxPerZoomLevel:90, wheelDebounceTime:30,
+    inertia:true, bounceAtZoomLimits:false
+  }).setView([48.5, 31.0], 5);
+  layerSat = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {maxZoom:18, attribution:"Tiles © Esri", updateWhenZooming:false, keepBuffer:6, crossOrigin:true});
+  layerOsm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap contributors", updateWhenZooming:false, keepBuffer:6, crossOrigin:true});
+  layerSat.addTo(map); activeTileLayer = "sat";
+
+  map.doubleClickZoom.disable();
+  map.on("dblclick", (e)=>{
+    if(tool === "select"){
+      map.setZoom(Math.round(map.getZoom()) + 1, {animate:true});
+    }
+  });
+
+  map.on("click", onMapClick);
+  map.on("zoomend", ()=>{ renderAll(); if(tool==="photo") updatePhotoFrame(); });
+  map.on("resize", ()=>{ if(tool==="photo") updatePhotoFrame(); });
+  map.on("contextmenu", e=>{ L.DomEvent.preventDefault(e); });
+  L.control.zoom({position:"bottomright"}).addTo(map);
+}
+function setTile(type){
+  if(!map) return;
+  if(type==="sat"){ map.removeLayer(layerOsm); layerSat.addTo(map); }
+  else { map.removeLayer(layerSat); layerOsm.addTo(map); }
+  activeTileLayer = type;
+  document.querySelectorAll(".layers-panel button[data-layer]").forEach(b=>b.classList.toggle("on", b.dataset.layer===type));
+}
+
+function loadFromStore(){
+  try{ const raw=localStorage.getItem(LS_MAIN); if(!raw) return []; const d=JSON.parse(raw); return Array.isArray(d.items)?d.items:[]; }catch(e){ return []; }
+}
+function cloneItems(a){ return JSON.parse(JSON.stringify(a)); }
+function readIndex(){ try{ const a=JSON.parse(localStorage.getItem(LS_PROJ_INDEX)||"[]"); return Array.isArray(a)?a:[]; }catch(e){ return []; } }
+function writeIndex(a){ localStorage.setItem(LS_PROJ_INDEX, JSON.stringify(a)); }
+function readProj(id){
+  try{
+    const d=JSON.parse(localStorage.getItem(LS_PROJ_PREFIX+id)||"null");
+    if(d && Array.isArray(d.items)){
+      const a=normalizeState(d.items,d.layers);
+      const sv=Array.isArray(d.saved)?d.saved:cloneItems(a.items);
+      const b=normalizeState(sv,Array.isArray(d.savedLayers)?d.savedLayers:cloneItems(a.layers));
+      return {items:a.items,layers:a.layers,saved:b.items,savedLayers:b.layers};
+    }
+  }catch(e){}
+  const e0=normalizeState([],null);
+  return {items:[],layers:e0.layers,saved:[],savedLayers:cloneItems(e0.layers)};
+}
+function writeProj(id, data){
+  localStorage.setItem(LS_PROJ_PREFIX+id, JSON.stringify({app:"War Colaps Map Studio",version:"0.9.3",items:data.items,layers:data.layers,saved:data.saved,savedLayers:data.savedLayers,updatedAt:Date.now()}));
+}
+function touchIndex(id, count){
+  const idx=readIndex(); const p=idx.find(x=>x.id===id);
+  if(p){ p.updatedAt=Date.now(); p.count=count; writeIndex(idx); }
+}
+function pruneHistory(keep){
+  try{
+    const ks=[];
+    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(LS_HIST_PREFIX)===0) ks.push(k); }
+    ks.sort();
+    const old=ks.slice(0, Math.max(0, ks.length-keep));
+    old.forEach(k=>localStorage.removeItem(k));
+    return old.length>0;
+  }catch(e){ return false; }
+}
+function saveToStore(){
+  if(!dirty) return;
+  if(!canEdit()){ dirty=false; return; }
+  const doSave = ()=>{
+    if(mode==="my"){
+      if(!curProj) return;
+      writeProj(curProj.id, {items, layers:mapLayers, saved:savedItems, savedLayers});
+      touchIndex(curProj.id, items.length);
+    } else if(mode==="admin"){
+      if(!loadOk) return;
+      localStorage.setItem(LS_DRAFT+kyivDateKey(currentDate), JSON.stringify({items,layers:mapLayers,updatedAt:Date.now()}));
+      adminUnpushed = true;
+    }
+  };
+  try{ doSave(); dirty=false; return; }catch(e){}
+  if(pruneHistory(2)){ try{ doSave(); dirty=false; return; }catch(e2){} }
+  toast("Не удалось сохранить: память браузера заполнена");
+}
+
+function latlngsForItem(it){
+  const outer = it.points.map(p=>[p.lat,p.lng]);
+  const holes = (it.holes||[]).map(h=>h.map(p=>[p.lat,p.lng]));
+  return holes.length ? [outer, ...holes] : outer;
+}
+
+function renderAll(){
+  if(!map) return;
+  if(selected>=items.length) selected=-1;
+  if(editingItem>=items.length){ editingItem=-1; editingVertex=-1; }
+  if(shapeLayer){ map.removeLayer(shapeLayer); shapeLayer = null; }
+  shapeLayer = L.layerGroup().addTo(map);
+  const z = map.getZoom(), scale = Math.pow(2, Math.max(0, z-5));
+  const baseSwArea=2, baseSwLine=5, basePr=9;
+  const drawMode = (tool === "area" || tool === "line" || tool === "point");
+
+  items.forEach((it,i)=>{
+    if(isHiddenItem(it)) return;
+    const sel = i===selected;
+    if(it.type==="area"){
+      const sw = (it.strokeWidth!==undefined ? it.strokeWidth : baseSwArea);
+      const bc = it.strokeColor || borderColorFromFill(it.color || "#3979b9", -0.35);
+      const fo = (it.fillOpacity!==undefined ? it.fillOpacity : 0.5);
+      const poly = L.polygon(latlngsForItem(it), {
+        color: sel?"#ffffff":bc,
+        weight: sel?Math.max(sw+2,2):sw,
+        fill: fo>0,
+        fillColor: it.color||"#3979b9",
+        fillOpacity:fo,
+        interactive: !drawMode,
+        bubblingMouseEvents:false
+      }).addTo(shapeLayer);
+      poly.on("click", e=>{ if(tool==="select"){ L.DomEvent.stopPropagation(e); selectObject(i); } });
+      if(sel) poly.bringToFront();
+    }
+  });
+
+  items.forEach((it,i)=>{
+    if(isHiddenItem(it)) return;
+    const sel = i===selected;
+    if(it.type==="point"){
+      // Point size is in screen pixels and never changes with map zoom.
+      const r = Math.max(2, Number(it.pointRadius)||basePr);
+      let m;
+      if(safePhotoUrl(it.photo)){
+        const d=Math.max(8,Math.round(r*2));
+        const html=`<div class="custom-map-point" style="width:${d}px;height:${d}px;border-color:${sel?"#fff":(it.color||"#3979b9")}"><img src="${String(it.photo).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}" alt=""></div>`;
+        m=L.marker([it.lat,it.lng],{icon:L.divIcon({className:"custom-point-icon",html,iconSize:[d,d],iconAnchor:[d/2,d/2]}),interactive:!drawMode,bubblingMouseEvents:false}).addTo(shapeLayer);
+      } else {
+        m=L.circleMarker([it.lat,it.lng],{radius:r,color:sel?"#ffffff":"#dfe9f5",weight:sel?3:2,fillColor:it.color||"#3979b9",fillOpacity:1,interactive:!drawMode,bubblingMouseEvents:false}).addTo(shapeLayer);
+      }
+      m.on("click", e=>{ if(tool==="select"){ L.DomEvent.stopPropagation(e); selectObject(i); } });
+    } else if(it.type==="line"){
+      const sw = (it.strokeWidth!==undefined ? it.strokeWidth : baseSwLine);
+      const bc = it.strokeColor || borderColorFromFill(it.color || "#3979b9", -0.15);
+      const line = L.polyline(it.points.map(p=>[p.lat,p.lng]), {
+        color: sel?"#ffffff":bc, weight: sel?Math.max(sw+2,2):sw,
+        interactive: !drawMode, bubblingMouseEvents:false
+      }).addTo(shapeLayer);
+      line.on("click", e=>{ if(tool==="select"){ L.DomEvent.stopPropagation(e); selectObject(i); } });
+      if(sel) line.bringToFront();
+    }
+  });
+
+  items.forEach(it=>{
+    if(!labelSet.has(it) || isHiddenItem(it)) return;
+    const pos = labelPos(it);
+    if(pos) L.tooltip({permanent:true, direction:"center", className:"wc-label", interactive:false}).setLatLng(pos).setContent(esc(it.name||"")).addTo(shapeLayer);
+  });
+
+  if(draftLayer){ map.removeLayer(draftLayer); draftLayer = null; }
+  if(points.length){
+    draftLayer = L.layerGroup().addTo(map);
+    L.polyline(points.map(p=>[p.lat,p.lng]), {color:"#65b5ff", weight:3, dashArray:"9 6"}).addTo(draftLayer);
+    points.forEach(p=>{ L.circleMarker([p.lat,p.lng], {radius:5, color:"#fff", fillColor:"#fff", fillOpacity:1}).addTo(draftLayer); });
+  }
+
+  if(editingItem>=0 && items[editingItem] && items[editingItem].points){
+    items[editingItem].points.forEach((p,j)=>{
+      const m = L.marker([p.lat,p.lng], {
+        draggable: true,
+        icon: L.divIcon({className:"", html:`<div style="width:14px;height:14px;border-radius:50%;background:${j===editingVertex?"#ffd166":"#ffffff"};border:3px solid #1767ad;box-sizing:border-box"></div>`, iconSize:[14,14], iconAnchor:[7,7]}),
+        zIndexOffset: 2000
+      }).addTo(shapeLayer);
+      m.on("dragstart", ()=>{ editingVertex=j; });
+      m.on("drag", (e)=>{
+        const ll = e.target.getLatLng();
+        const snap = findSnap(ll, editingItem, j);
+        if(snap) e.target.setLatLng([snap.y, snap.x]);
+      });
+      m.on("dragend", (e)=>{
+        const ll = e.target.getLatLng();
+        const snap = findSnap(ll, editingItem, j);
+        const pt = snap ? {lat:snap.y, lng:snap.x} : {lat:ll.lat, lng:ll.lng};
+        saveHistory();
+        items[editingItem].points[j] = pt;
+        renderAll();
+      });
+      m.on("click", (e)=>{
+        if(tool==="select" && canEdit()){
+          L.DomEvent.stopPropagation(e);
+          openEdgeModal(j);
+        }
+      });
+    });
+  }
+
+  if(selected<0){ propsPanel.classList.remove("open"); hideInfoCard(); }
+  if(propsPanel.classList.contains("open")) renderObjects();
+  renderLayersPanel();
+  updateStatus();
+  saveToStore();
+  updateDateBtn();
+}
+
+function renderObjects(){
+  objectsEl.innerHTML = "";
+  if(!items.length){ objectsEl.innerHTML = '<div class="empty">Пока объектов нет.</div>'; return; }
+  items.forEach((it,i)=>{
+    const d = document.createElement("div");
+    d.className = "obj" + (i===selected ? " sel" : "");
+    const icon = it.type==="area" ? "⬡" : it.type==="line" ? "／" : "●";
+    const tname = it.type==="area" ? "Область" : it.type==="line" ? "Линия" : "Точка";
+    d.innerHTML = `<span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">${icon} ${esc(it.name||"Без названия")}<br><small>${tname} · ${esc(layerNameOf(it))}</small></span>
+      <span class="mini"><button title="Выбрать">↗</button><button title="Удалить">🗑</button></span>`;
+    const [selBtn, delBtn] = d.querySelectorAll("button");
+    selBtn.onclick = ()=>selectObject(i);
+    delBtn.onclick = ()=>{ if(!canEdit()){toast("Нужен пароль админа");return} deleteItem(i); };
+    objectsEl.appendChild(d);
+  });
+}
+
+function updateStatus(){
+  const toolName = tool==="select"?"Просмотр":tool==="move"?"Перемещение":tool==="area"?"Область":tool==="line"?"Линия":tool==="photo"?"Фото-режим":"Точка";
+  const modeName = mode==="admin"?"Админ":mode==="my"?("Проект: "+(curProj?curProj.name:"")):"Просмотр";
+  statusEl.textContent = `${modeName} · ${toolName}${isAdmin?" · ✎":""}${snapOn?" · 🧲":""}${mode==="admin"&&isAdmin&&dayLocked()?" · прошлый день (только просмотр)":""}`;
+}
+function dayLocked(){ return mode==="admin" && kyivDateKey(currentDate)!==maxAvailableKey() && !pastUnlocked; }
+function canEdit(){ return mode==="my" || (mode==="admin" && isAdmin && !dayLocked()); }
+function updateDateBtn(){ dateBtn.textContent = "📅 " + kyivDateKey(currentDate) + (mode==="admin" && isAdmin && dayLocked() ? " 🔒" : ""); }
+
+function pointInRing(pt, ring){
+  let inside = false;
+  for(let i=0, j=ring.length-1; i<ring.length; j=i++){
+    const xi=ring[i].lng, yi=ring[i].lat, xj=ring[j].lng, yj=ring[j].lat;
+    const inter = ((yi>pt.lat)!==(yj>pt.lat)) && (pt.lng<(xj-xi)*(pt.lat-yi)/(yj-yi)+xi);
+    if(inter) inside=!inside;
+  }
+  return inside;
+}
+function findTopPolygonAt(latlng){
+  const hits=[];
+  for(let i=items.length-1;i>=0;i--){ const it=items[i]; if(!isHiddenItem(it) && it.type==="area" && pointInRing(latlng, it.points) && !(it.holes||[]).some(h=>pointInRing(latlng,h))) hits.push(i); }
+  hits.sort((a,b)=>((items[b].fillOpacity!==0)?1:0)-((items[a].fillOpacity!==0)?1:0));
+  return hits;
+}
+
+function onMapClick(e){
+  const ll = clampLatLng(e.latlng);
+  if(tool==="photo"){ setPhotoCenter(e.containerPoint); updatePhotoFrame(); return; }
+  if(tool==="select"){
+    const hits = findTopPolygonAt(ll);
+    if(hits.length){
+      if(pickCycle.i===hits[0]) pickCycle.idx=(pickCycle.idx+1)%hits.length;
+      else { pickCycle.i=hits[0]; pickCycle.idx=0; }
+      selectObject(hits[pickCycle.idx]);
+      return;
+    }
+    if(selected>=0){ selected=-1; editingItem=-1; editingVertex=-1; pickCycle={i:-1,idx:0}; renderAll(); }
+    return;
+  }
+  if(!canEdit()){ toast("Редактирование — только админ"); return; }
+  if(tool==="point"){
+    const snap = findSnap(ll);
+    const pt = snap ? {lat:snap.y, lng:snap.x} : ll;
+    saveHistory();
+    layerHidden.delete(activeLayer);
+    items.push({type:"point", layer:activeLayer, lat:pt.lat, lng:pt.lng, name:"Новая точка", color: $("color").value, pointRadius:(+$("pointRadius").value||9)});
+    selected=items.length-1; renderAll(); setTool("select"); return;
+  }
+  if(tool==="area" || tool==="line"){
+    const snap = findSnap(ll);
+    const pt = snap ? {lat:snap.y, lng:snap.x} : ll;
+    // Hard stop at the antimeridian: a single shape must not jump across
+    // the whole map from +180° to -180°. Draw the other side as a separate shape.
+    if(points.length && Math.abs(pt.lng - points[points.length-1].lng) > 180){
+      toast("Граница карты: продолжите отдельной зоной с другой стороны");
+      return;
+    }
+    points.push(pt);
+    renderAll(); return;
+  }
+}
+
+function selectObject(i){
+  if(i<0||i>=items.length) return;
+  selected=i; editingItem=-1; editingVertex=-1;
+  renderAll();
+  if(canEdit()){ hideInfoCard(); propsPanel.classList.add("open"); syncPropsInputs(items[i]); renderObjects(); }
+  else showInfoCard(items[i]);
+  updateEditZoneBtn();
+}
+function syncPropsInputs(it){
+  $("name").value = it.name||"";
+  $("desc").value = it.desc||"";
+  setColorUI(it.color||"#3979b9");
+  const sw = (it.strokeWidth!==undefined ? it.strokeWidth : (it.type==="line"?5:2));
+  $("strokeWidth").value=sw; swVal.textContent=sw;
+  const pr = (it.pointRadius||9);
+  $("pointRadius").value=pr; prVal.textContent=pr;
+  const fo = Math.round((it.fillOpacity!==undefined ? it.fillOpacity : 0.5)*100);
+  $("fillOp").value=fo; $("foVal").textContent=fo;
+  $("fFill").style.display = it.type==="area" ? "" : "none";
+  $("fSw").style.display = (it.type==="area"||it.type==="line") ? "" : "none";
+  $("fPr").style.display = it.type==="point" ? "" : "none";
+  $("metricInfo").textContent = metricText(it)+" · Слой: "+layerNameOf(it);
+  $("layerMoveBtn").textContent = "📂 "+layerNameOf(it)+"  ▾";
+  pendingPhoto = undefined;
+  updatePhotoPrev(it);
+  updateEditZoneBtn();
+}
+function updateEditZoneBtn(){
+  const it = (selected>=0 ? items[selected] : null);
+  if(it && (it.type==="area" || it.type==="line") && canEdit()){
+    editZoneBtn.style.display = "block";
+    editZoneBtn.textContent = editingItem===selected ? "✓ Готово (выйти из вершин)" : "✎ Редактировать зону";
+  } else {
+    editZoneBtn.style.display = "none";
+  }
+  addHoleBtn.style.display = (it && it.type==="area" && canEdit()) ? "block" : "none";
+}
+function deleteItem(i){
+  if(!canEdit()){ toast("Нужен пароль"); return; }
+  if(i<0||i>=items.length) return;
+  saveHistory(); items.splice(i,1); selected=-1; editingItem=-1; editingVertex=-1; renderAll(); updateEditZoneBtn();
+}
+
+function setTool(t){
+  if(!canEdit() && t!=="select"){ toast("Редактирование — только админ"); return; }
+  tool=t; points=[]; editingItem=-1; editingVertex=-1; holeModeFor=-1;
+  setPhotoMode(t==="photo");
+  finishBtn.classList.toggle("visible", t==="area"||t==="line");
+  document.querySelectorAll(".tool").forEach(b=>b.classList.toggle("active", b.dataset.tool===t));
+  toolsPanel.classList.remove("open");
+  renderAll();
+  updateEditZoneBtn();
+}
+function finishShape(){
+  if(!canEdit()) return;
+  if(points.length < (tool==="area"?3:2)){ toast(tool==="area"?"Минимум 3 точки":"Минимум 2 точки"); return; }
+  saveHistory();
+  if(holeModeFor>=0 && tool==="area"){
+    const target = items[holeModeFor];
+    if(target && target.type==="area"){
+      if(!Array.isArray(target.holes)) target.holes = [];
+      target.holes.push(points.slice());
+      toast("Дыра добавлена");
+    }
+    setTool("select");
+    return;
+  }
+  layerHidden.delete(activeLayer);
+  items.push({type: tool==="area"?"area":"line", layer:activeLayer, points: points.slice(), name: tool==="area"?"Новая область":"Новая линия", color: $("color").value, strokeWidth: tool==="area"?2:5, ...(tool==="area"?{holes:[]}:{})});
+  selected=items.length-1; points=[]; finishBtn.classList.remove("visible"); renderAll(); updateEditZoneBtn();
+  setTool("select");
+}
+function undo(){ if(!history.length) return; redoHistory.push(JSON.stringify({items,layers:mapLayers})); restoreState(JSON.parse(history.pop())); dirty=true; selected=-1; editingItem=-1; editingVertex=-1; renderAll(); updateEditZoneBtn(); }
+function redo(){ if(!redoHistory.length) return; history.push(JSON.stringify({items,layers:mapLayers})); restoreState(JSON.parse(redoHistory.pop())); dirty=true; selected=-1; editingItem=-1; editingVertex=-1; renderAll(); updateEditZoneBtn(); }
+
+let edgeVertexIdx = -1;
+function openEdgeModal(j){
+  if(editingItem<0 || !items[editingItem]) return;
+  edgeVertexIdx = j;
+  $("edgeInfo").textContent = `Вершина #${j+1} из ${items[editingItem].points.length}`;
+  edgeModal.classList.add("open");
+}
+function closeEdgeModal(){
+  edgeModal.classList.remove("open");
+  edgeVertexIdx = -1;
+}
+function edgeDeleteVertex(){
+  if(editingItem<0 || edgeVertexIdx<0) return;
+  const it = items[editingItem];
+  const minLen = it.type==="area" ? 3 : 2;
+  if(it.points.length <= minLen){ toast("Минимум "+minLen+" вершин"); closeEdgeModal(); return; }
+  saveHistory();
+  it.points.splice(edgeVertexIdx, 1);
+  closeEdgeModal();
+  editingVertex = -1;
+  renderAll();
+}
+function edgeAddMidpoint(){
+  if(editingItem<0 || edgeVertexIdx<0) return;
+  const it = items[editingItem];
+  const n = it.points.length;
+  if(it.type==="line" && edgeVertexIdx>=n-1){ toast("После последней точки линии добавить нельзя"); closeEdgeModal(); return; }
+  const a = it.points[edgeVertexIdx];
+  const b = it.points[(edgeVertexIdx+1) % n];
+  saveHistory();
+  const mid = { lat:(a.lat+b.lat)/2, lng:(a.lng+b.lng)/2 };
+  it.points.splice(edgeVertexIdx+1, 0, mid);
+  closeEdgeModal();
+  editingVertex = edgeVertexIdx + 1;
+  renderAll();
+}
+
+function showMenu(){
+  menuEl.classList.remove("hidden"); mapEl.classList.add("hidden");
+  topbar.style.display="none";
+  mySaveBtn.style.display="none";
+  statusEl.style.display="none";
+  propsPanel.classList.remove("open"); toolsPanel.classList.remove("open"); $("layersSide").classList.remove("open"); hideUndoBar();
+  $("propsFab").style.display="none"; $("toolsFab").style.display="none";
+  mode="view"; points=[]; tool="select"; setPhotoMode(false); selected=-1; hideInfoCard();
+  finishBtn.classList.remove("visible");
+  updateAdminUI();
+  updateMenuDate();
+}
+function showMap(m){
+  mode=m;
+  menuEl.classList.add("hidden"); mapEl.classList.remove("hidden");
+  topbar.style.display="flex";
+  mySaveBtn.style.display = (mode==="my") ? "block" : "none";
+  dateBtn.style.display = (mode==="my") ? "none" : "";
+  statusEl.style.display="block";
+  initMap();
+  setTimeout(()=>{ if(map) map.invalidateSize(); }, 60);
+
+  currentDate = keyToDate(maxAvailableKey());
+  pastUnlocked=false; loadOk=true; adminUnpushed=false;
+  history=[]; redoHistory=[]; dirty=false; points=[]; labelSet.clear(); hideInfoCard();
+  if(m==="my" && curProj){
+    const pr = readProj(curProj.id);
+    setState(pr.items, pr.layers); savedItems = pr.saved; savedLayers = pr.savedLayers;
+  } else {
+    setState([], null);
+  }
+  layerHidden.clear(); expandedLayers.clear(); hideUndoBar(); $("layersSide").classList.remove("open");
+  selected=-1; editingItem=-1; editingVertex=-1; tool="select"; pickCycle={i:-1,idx:0}; holeModeFor=-1;
+  propsPanel.classList.remove("open"); toolsPanel.classList.remove("open");
+  updateAdminUI();
+  setTool("select");
+  renderAll();
+  updateEditZoneBtn();
+  if(m!=="my") loadCurrentDay();
+}
+function keyToDate(key){ const [y,m,d]=key.split("-").map(Number); return new Date(y,m-1,d); }
+
+/* ---------- История по дням (репозиторий) ---------- */
+async function fetchJSON(url){
+  const r = await fetch(url+(url.indexOf("?")>=0?"&":"?")+"t="+Date.now(), {cache:"no-store"});
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  return r.json();
+}
+async function loadIndex(force){
+  if(dayIndex && !force) return dayIndex;
+  fallbackDay = null;
+  try{
+    const d = await fetchJSON("maps/index.json");
+    if(Array.isArray(d.days) && d.days.length){ dayIndex = d.days.slice().sort(); return dayIndex; }
+  }catch(e){}
+  try{
+    const d = await fetchJSON("main-map.json");
+    if(Array.isArray(d.items)){
+      const dk = d.date || kyivDateKey(new Date(new Date(d.updatedAt||Date.now()).toLocaleString("en-US",{timeZone:"Europe/Kyiv"})));
+      dayIndex=[dk]; fallbackDay=dk; dayCache[dk]={items:d.items,layers:d.layers||null}; return dayIndex;
+    }
+  }catch(e){}
+  dayIndex=[]; return dayIndex;
+}
+function resolveDay(idx,key){
+  if(!idx.length) return null;
+  let best=null;
+  for(const d of idx){ if(d<=key) best=d; }
+  return best || idx[0];
+}
+async function loadDay(key){
+  const idx = await loadIndex();
+  const d = resolveDay(idx,key);
+  if(!d) return {items:[], day:null};
+  if(!dayCache[d]){
+    const j = await fetchJSON("maps/"+d+".json");
+    if(!Array.isArray(j.items)) throw new Error("bad day file");
+    dayCache[d]={items:j.items,layers:j.layers||null};
+  }
+  return {items:cloneItems(dayCache[d].items), layers:cloneItems(dayCache[d].layers), day:d};
+}
+function readDraft(key){
+  try{ const d=JSON.parse(localStorage.getItem(LS_DRAFT+key)||"null"); if(d && Array.isArray(d.items)) return {items:d.items,layers:d.layers||null}; }catch(e){}
+  return null;
+}
+function clearDraft(key){ try{ localStorage.removeItem(LS_DRAFT+key); }catch(e){} }
+async function loadCurrentDay(force){
+  const seq=++loadSeq, key=kyivDateKey(currentDate);
+  selected=-1; editingItem=-1; editingVertex=-1; hideInfoCard(); propsPanel.classList.remove("open");
+  if(mode==="admin" && isAdmin && !force){
+    const dr=readDraft(key);
+    if(dr){ setState(dr.items,dr.layers); loadOk=true; adminUnpushed=true; dirty=false; renderAll(); updateAdminUI(); updateEditZoneBtn(); toast("Открыт черновик (ещё не в репозитории)"); return; }
+  }
+  adminUnpushed=false;
+  toast("Загружаю карту…");
+  try{
+    const r = await loadDay(key);
+    if(seq!==loadSeq) return;
+    setState(r.items,r.layers); loadOk=true;
+  }catch(e){
+    if(seq!==loadSeq) return;
+    setState([],null); loadOk=false;
+    toast("Не удалось загрузить карту. Проверь интернет");
+  }
+  dirty=false; history=[]; redoHistory=[];
+  renderAll(); updateAdminUI(); updateEditZoneBtn();
+}
+function goToDate(key){
+  hideUndoBar();
+  if(!isAllowedDateKey(key)){ toast("Будущее недоступно (ждём 12:00 по Киеву)"); return; }
+  currentDate=keyToDate(key); pastUnlocked=false;
+  history=[]; redoHistory=[]; dirty=false; labelSet.clear();
+  loadCurrentDay();
+}
+
+function updateMenuDate(){ $("menuDate").textContent = new Date().toLocaleDateString("ru-RU", {day:"2-digit", month:"long", year:"numeric"}); }
+async function checkPassword(pwd){ try{ return (await pbkdf2Hex(pwd)) === PASS_HASH; }catch(e){ return false; } }
+function setAdmin(on){
+  isAdmin=on;
+  if(!on && mode==="admin"){
+    mode="view"; tool="select"; points=[]; editingItem=-1; editingVertex=-1; holeModeFor=-1; selected=-1;
+    finishBtn.classList.remove("visible");
+    propsPanel.classList.remove("open"); toolsPanel.classList.remove("open");
+    pastUnlocked=false; dirty=false; adminUnpushed=false;
+    updateAdminUI();
+    loadCurrentDay();
+  }
+  adminDot.classList.toggle("ok", on);
+  loginSquare.classList.toggle("ok", on);
+  updateAdminUI();
+  toast(on ? "Админ-доступ открыт" : "Админ-доступ закрыт");
+  updateStatus(); updateEditZoneBtn();
+}
+function updateAdminUI(){
+  const editable = canEdit();
+  document.querySelectorAll(".admin-only").forEach(el=>el.classList.toggle("viewer-hide", !editable));
+  $("propsFab").style.display = editable ? "block" : "none";
+  $("toolsFab").style.display = editable ? "block" : "none";
+  $("syncBox").style.display = (mode==="admin" && isAdmin) ? "" : "none";
+  $("unlockBtn").style.display = (mode==="admin" && isAdmin && dayLocked()) ? "" : "none";
+  updateDateBtn();
+}
+
+let pendingAdminAction = null;
+function openPassModal(cb){
+  pendingAdminAction = cb || null;
+  $("passInput").value="";
+  $("tokenInput").value = localStorage.getItem(LS_TOKEN) || "";
+  $("repoInput").value = localStorage.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
+  $("modalPass").classList.add("open");
+  setTimeout(()=>$("passInput").focus(), 50);
+}
+function closePassModal(){ $("modalPass").classList.remove("open"); pendingAdminAction=null; }
+
+function b64utf8(s){ return btoa(unescape(encodeURIComponent(s))); }
+function fromB64utf8(b){ return decodeURIComponent(escape(atob(String(b).replace(/\s/g,"")))); }
+async function ghGet(repo,token,path){
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}?t=${Date.now()}`, {headers:{Authorization:`Bearer ${token}`,Accept:"application/vnd.github+json"},cache:"no-store"});
+  if(r.status===404) return null;
+  if(!r.ok) throw new Error(path+": "+r.status);
+  return r.json();
+}
+async function ghPut(repo,token,path,text,message,sha){
+  const r = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {method:"PUT", headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"}, body:JSON.stringify({message,content:b64utf8(text),sha:sha||undefined})});
+  if(!r.ok){ const t=await r.text(); throw new Error(path+": "+t.slice(0,80)); }
+}
+function dayJson(day,snap){ return JSON.stringify({app:"War Colaps Map Studio",version:"0.9.3",date:day,updatedAt:Date.now(),layers:snap.layers||undefined,items:snap.items}); }
+async function pushDay(){
+  const token = localStorage.getItem(LS_TOKEN);
+  const repo = localStorage.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
+  if(!(mode==="admin" && isAdmin)){ toast("Только из админ-редактора"); return false; }
+  if(!canEdit()){ toast("Этот день закрыт для правок"); return false; }
+  if(!loadOk){ toast("Карта не загрузилась — сохранять нельзя"); return false; }
+  if(!token){ toast("Нужен GitHub Token (кнопка 🔐)"); return false; }
+  if(pushBusy) return false;
+  pushBusy=true;
+  const key = kyivDateKey(currentDate);
+  const snapshot = {items:cloneItems(items), layers:cloneItems(mapLayers)};
+  try{
+    toast("Сохраняю в репозиторий…");
+    const idxFile = await ghGet(repo,token,"maps/index.json");
+    let days=[];
+    if(idxFile && idxFile.content){ try{ days=(JSON.parse(fromB64utf8(idxFile.content)).days)||[]; }catch(e){ days=[]; } }
+    else if(!idxFile && fallbackDay && fallbackDay!==key && dayCache[fallbackDay]){
+      const bf = await ghGet(repo,token,"maps/"+fallbackDay+".json");
+      await ghPut(repo,token,"maps/"+fallbackDay+".json",dayJson(fallbackDay,dayCache[fallbackDay]),"Day "+fallbackDay,bf&&bf.sha);
+      days.push(fallbackDay);
+    }
+    const df = await ghGet(repo,token,"maps/"+key+".json");
+    await ghPut(repo,token,"maps/"+key+".json",dayJson(key,snapshot),"Map "+key,df&&df.sha);
+    if(days.indexOf(key)<0) days.push(key);
+    days.sort();
+    const ixf = idxFile || await ghGet(repo,token,"maps/index.json");
+    await ghPut(repo,token,"maps/index.json",JSON.stringify({days}),"Update index",ixf&&ixf.sha);
+    if(key>=days[days.length-1]){
+      const mf = await ghGet(repo,token,"main-map.json");
+      await ghPut(repo,token,"main-map.json",dayJson(key,snapshot),"Update main-map.json",mf&&mf.sha);
+    }
+    dayCache[key]=snapshot; dayIndex=days; fallbackDay=null;
+    clearDraft(key); adminUnpushed=false; dirty=false;
+    toast("Сохранено в репозиторий ✓ ("+key+")");
+    pushBusy=false; return true;
+  }catch(err){
+    pushBusy=false;
+    toast("Ошибка: "+String(err.message||err).slice(0,70));
+    return false;
+  }
+}
+const saveToGithub = pushDay;
+function loadFromGithub(){
+  if(!(mode==="admin" && isAdmin)){ toast("Только из админ-редактора"); return; }
+  const key=kyivDateKey(currentDate);
+  openConfirm("Загрузить из репозитория?","Несохранённые правки за "+key+" на этом телефоне пропадут.","Загрузить",()=>{
+    clearDraft(key); dayCache={}; dayIndex=null; pastUnlocked=false; adminUnpushed=false;
+    loadCurrentDay(true);
+  });
+}
+
+let calYear, calMonth;
+async function openCalendar(){
+  try{ await loadIndex(); }catch(e){}
+  const d = currentDate;
+  calYear = d.getFullYear(); calMonth = d.getMonth();
+  renderCalendar();
+  $("calBack").classList.add("open");
+}
+function renderCalendar(){
+  $("calTitle").textContent = `${calYear} · ${["Январь","Февраль","Март","Апрель","Май","Июнь","Июль","Август","Сентябрь","Октябрь","Ноябрь","Декабрь"][calMonth]}`;
+  const grid = $("calGrid");
+  grid.innerHTML = "";
+  ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"].forEach(w=>{ const e=document.createElement("div"); e.className="wd"; e.textContent=w; grid.appendChild(e); });
+  const first = new Date(calYear, calMonth, 1);
+  let startDay = first.getDay(); if(startDay===0) startDay=7;
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  for(let i=1;i<startDay;i++){ const e=document.createElement("div"); e.className="day empty"; grid.appendChild(e); }
+  const todayKey = kyivTodayKey();
+  const selKey = kyivDateKey(currentDate);
+  for(let d=1; d<=daysInMonth; d++){
+    const key = `${calYear}-${String(calMonth+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const e=document.createElement("div");
+    e.className="day"; e.textContent=d;
+    if(key===todayKey) e.classList.add("today");
+    if(!isAllowedDateKey(key)) e.classList.add("disabled");
+    if(dayIndex && dayIndex.indexOf(key)>=0) e.classList.add("has");
+    if(key===selKey) e.style.background="#1767ad";
+    e.onclick = ()=>{
+      if(!isAllowedDateKey(key)){ toast("Будущее недоступно (ждём 12:00 по Киеву)"); return; }
+      $("calBack").classList.remove("open");
+      goToDate(key);
+    };
+    grid.appendChild(e);
+  }
+}
+
+function ringAreaKm2(ring){
+  const R=6371.0088, n=ring.length; let s=0;
+  for(let i=0;i<n;i++){
+    const a=ring[i], b=ring[(i+1)%n];
+    s += (b.lng-a.lng)*Math.PI/180 * (2+Math.sin(a.lat*Math.PI/180)+Math.sin(b.lat*Math.PI/180));
+  }
+  return Math.abs(s*R*R/2);
+}
+function areaKm2(it){ let a=ringAreaKm2(it.points); (it.holes||[]).forEach(h=>{ a-=ringAreaKm2(h); }); return Math.max(0,a); }
+function haversineKm(a,b){
+  const R=6371.0088, rad=Math.PI/180;
+  const dLat=(b.lat-a.lat)*rad, dLng=(b.lng-a.lng)*rad;
+  const x=Math.sin(dLat/2)**2 + Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(dLng/2)**2;
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(x)));
+}
+function lineKm(it){ let d=0; for(let i=1;i<it.points.length;i++) d+=haversineKm(it.points[i-1], it.points[i]); return d; }
+function fmtNum(n){ return n>=100 ? Math.round(n).toLocaleString("ru-RU") : n.toLocaleString("ru-RU",{maximumFractionDigits:1}); }
+function metricText(it){
+  if(!it) return "";
+  if(it.type==="area") return "Площадь: "+fmtNum(areaKm2(it))+" км²";
+  if(it.type==="line") return "Длина: "+fmtNum(lineKm(it))+" км";
+  if(it.type==="point") return "Координаты: "+it.lat.toFixed(5)+", "+it.lng.toFixed(5);
+  return "";
+}
+function labelPos(it){
+  if(it.type==="point") return [it.lat,it.lng];
+  if(!it.points || !it.points.length) return null;
+  if(it.type==="line"){ const m=it.points[Math.floor(it.points.length/2)]; return [m.lat,m.lng]; }
+  let a=1e9,b=-1e9,c=1e9,d=-1e9;
+  it.points.forEach(p=>{ a=Math.min(a,p.lat); b=Math.max(b,p.lat); c=Math.min(c,p.lng); d=Math.max(d,p.lng); });
+  return [(a+b)/2,(c+d)/2];
+}
+function safePhotoUrl(u){ return typeof u==="string" && /^(https?:\/\/|data:image\/)/i.test(u); }
+
+function showInfoCard(it){
+  if(!it) return;
+  const card=$("infoCard");
+  card.style.setProperty("--ac", it.color||"#4da3ff");
+  $("infoTitle").textContent = it.name||"Без названия";
+  $("infoMetric").textContent = metricText(it)+" · Слой: "+layerNameOf(it);
+  const desc=$("infoDesc");
+  if(it.desc){ desc.textContent=it.desc; desc.classList.remove("empty"); }
+  else { desc.textContent="Описания пока нет."; desc.classList.add("empty"); }
+  const ph=$("infoPhoto"); ph.innerHTML="";
+  const hasPhoto = safePhotoUrl(it.photo);
+  $("infoPhotoBtn").style.display = hasPhoto ? "" : "none";
+  $("infoPhotoBtn").textContent = "🖼 Фото";
+  $("infoPhotoBtn").onclick = ()=>{
+    if(ph.firstChild){ ph.innerHTML=""; $("infoPhotoBtn").textContent="🖼 Фото"; return; }
+    const img=document.createElement("img"); img.alt=""; img.referrerPolicy="no-referrer"; img.src=it.photo; ph.appendChild(img);
+    $("infoPhotoBtn").textContent="🖼 Скрыть фото";
+  };
+  const lb=$("infoLabelBtn");
+  const setLbl=()=>{ lb.textContent = labelSet.has(it) ? "👁 Скрыть название" : "👁 Название на карте"; };
+  setLbl();
+  lb.onclick = ()=>{ if(labelSet.has(it)) labelSet.delete(it); else labelSet.add(it); setLbl(); renderAll(); };
+  card.classList.add("open");
+}
+function hideInfoCard(){ const c=$("infoCard"); if(c) c.classList.remove("open"); }
+
+function updatePhotoPrev(it){
+  const cur = pendingPhoto!==undefined ? pendingPhoto : (it && it.photo ? it.photo : (selected>=0 && items[selected] ? items[selected].photo : ""));
+  const img=$("photoPrev");
+  if(cur && safePhotoUrl(cur)){ img.src=cur; img.hidden=false; } else { img.removeAttribute("src"); img.hidden=true; }
+}
+
+let cHue=210, cSat=0.7, cVal=1;
+function hsv2rgb(h,s,v){
+  const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c; let r=0,g=0,b=0;
+  if(h<60){r=c;g=x}else if(h<120){r=x;g=c}else if(h<180){g=c;b=x}else if(h<240){g=x;b=c}else if(h<300){r=x;b=c}else{r=c;b=x}
+  return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+}
+function rgb2hsv(r,g,b){
+  r/=255; g/=255; b/=255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn; let h=0;
+  if(d){ if(mx===r) h=60*(((g-b)/d)%6); else if(mx===g) h=60*((b-r)/d+2); else h=60*((r-g)/d+4); }
+  if(h<0) h+=360;
+  return [h, mx?d/mx:0, mx];
+}
+function rgb2hex(r,g,b){ return "#"+[r,g,b].map(v=>v.toString(16).padStart(2,"0")).join(""); }
+function drawWheel(){
+  const cv=$("colorWheel"), ctx=cv.getContext("2d"), S=cv.width, R=S/2;
+  const img=ctx.createImageData(S,S);
+  for(let y=0;y<S;y++){
+    for(let x=0;x<S;x++){
+      const dx=x+0.5-R, dy=y+0.5-R, d=Math.hypot(dx,dy);
+      if(d>R) continue;
+      let h=Math.atan2(dy,dx)*180/Math.PI; if(h<0) h+=360;
+      const c=hsv2rgb(h, Math.min(1,d/R), 1), k=(y*S+x)*4;
+      img.data[k]=c[0]; img.data[k+1]=c[1]; img.data[k+2]=c[2]; img.data[k+3]=255;
+    }
+  }
+  ctx.putImageData(img,0,0);
+}
+function updateColorUI(){
+  const rgb=hsv2rgb(cHue,cSat,cVal), hex=rgb2hex(rgb[0],rgb[1],rgb[2]);
+  $("color").value=hex;
+  $("colorHex").textContent=hex;
+  $("colorPrev").style.background=hex;
+  const R=100, a=cHue*Math.PI/180;
+  const mk=$("colorMark");
+  mk.style.left=(R+Math.cos(a)*cSat*R)+"px"; mk.style.top=(R+Math.sin(a)*cSat*R)+"px";
+  mk.style.background=hex;
+  $("colorVal").value=Math.round(cVal*100);
+  $("colorWheel").style.filter="brightness("+Math.max(0.15,cVal)+")";
+}
+function setColorUI(hex){
+  hex=String(hex||"#3979b9").replace("#","");
+  if(hex.length===3) hex=hex.split("").map(x=>x+x).join("");
+  if(!/^[0-9a-fA-F]{6}$/.test(hex)) hex="3979b9";
+  const hsv=rgb2hsv(parseInt(hex.substr(0,2),16),parseInt(hex.substr(2,2),16),parseInt(hex.substr(4,2),16));
+  cHue=hsv[0]; cSat=hsv[1]; cVal=hsv[2];
+  updateColorUI();
+}
+function initColorPicker(){
+  drawWheel();
+  const cv=$("colorWheel");
+  const pick=e=>{
+    const r=cv.getBoundingClientRect(), k=cv.width/r.width;
+    const dx=(e.clientX-r.left)*k-cv.width/2, dy=(e.clientY-r.top)*k-cv.height/2;
+    let h=Math.atan2(dy,dx)*180/Math.PI; if(h<0) h+=360;
+    cHue=h; cSat=Math.min(1,Math.hypot(dx,dy)/(cv.width/2));
+    updateColorUI();
+  };
+  let down=false;
+  cv.addEventListener("pointerdown", e=>{ down=true; try{cv.setPointerCapture(e.pointerId);}catch(_){} pick(e); e.preventDefault(); });
+  cv.addEventListener("pointermove", e=>{ if(down) pick(e); });
+  const up=()=>{ down=false; };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  $("colorVal").oninput = e=>{ cVal=(+e.target.value)/100; updateColorUI(); };
+  const sw=$("colorSwatches");
+  ["#e53935","#fb8c00","#fdd835","#43a047","#1e88e5","#8e24aa","#ffffff","#9e9e9e","#212121","#3979b9"].forEach(c=>{
+    const b=document.createElement("button"); b.type="button"; b.style.background=c; b.title=c;
+    b.onclick=()=>setColorUI(c); sw.appendChild(b);
+  });
+  setColorUI("#3979b9");
+}
+
+/* ================= СЛОИ ================= */
+function isHiddenItem(it){ return layerHidden.has(it.layer); }
+function layerNameOf(it){ const l=mapLayers.find(x=>x.id===it.layer); return l?l.name:"—"; }
+function newLayerId(){ return "l"+Date.now().toString(36)+Math.random().toString(36).slice(2,5); }
+function normalizeState(its, lys){
+  its = Array.isArray(its) ? its : [];
+  let L = Array.isArray(lys) ? lys.filter(l=>l && l.id).map(l=>({id:String(l.id),name:String(l.name||"Слой")})) : [];
+  if(!L.length) L=[{id:"base",name:"Основной"}];
+  const ids=new Set(L.map(l=>l.id));
+  its.forEach(it=>{ if(!it.layer || !ids.has(it.layer)) it.layer=L[0].id; });
+  return {items:its, layers:L};
+}
+function setState(its, lys){
+  const s=normalizeState(its,lys); items=s.items; mapLayers=s.layers;
+  if(!mapLayers.some(l=>l.id===activeLayer)) activeLayer=mapLayers[0].id;
+}
+function restoreState(st){
+  setState(st.items, st.layers); dirty=true;
+}
+function uniqueLayerName(name){
+  name=String(name||"Слой").trim().slice(0,40)||"Слой";
+  let n=name, k=2; while(mapLayers.some(l=>l.name===n)) n=name+" ("+(k++)+")";
+  return n;
+}
+function addLayer(name){
+  const l={id:newLayerId(), name:uniqueLayerName(name)};
+  mapLayers.push(l); return l;
+}
+function countInLayer(id){ let n=0; for(const it of items) if(it.layer===id) n++; return n; }
+function toggleLayerVisible(id){
+  if(layerHidden.has(id)) layerHidden.delete(id); else layerHidden.add(id);
+  if(selected>=0 && items[selected] && isHiddenItem(items[selected])){ selected=-1; editingItem=-1; editingVertex=-1; }
+  renderAll(); renderLayerManager();
+}
+const expandedLayers = new Set();
+let undoTimer = null, undoMark = -1;
+function renderLayerManager(){ renderLayersPanel(); }
+function zonesWord(n){ const a=n%10,b=n%100; return n+" "+((a===1&&b!==11)?"зона":(a>=2&&a<=4&&(b<10||b>=20))?"зоны":"зон"); }
+function zoneBounds(it){
+  if(it.type==="point") return null;
+  let a=90,b=-90,c=180,d=-180;
+  (it.points||[]).forEach(p=>{ a=Math.min(a,p.lat); b=Math.max(b,p.lat); c=Math.min(c,p.lng); d=Math.max(d,p.lng); });
+  return b>=a ? [[a,c],[b,d]] : null;
+}
+function focusItem(i){
+  const it=items[i]; if(!it) return;
+  if(layerHidden.has(it.layer)){ layerHidden.delete(it.layer); }
+  if(window.innerWidth<700) $("layersSide").classList.remove("open");
+  selectObject(i);
+  try{
+    const bb=zoneBounds(it);
+    if(bb) map.fitBounds(bb,{padding:[40,40],maxZoom:12,animate:false});
+    else if(it.type==="point") map.setView([it.lat,it.lng], Math.max(map.getZoom(),9), {animate:false});
+  }catch(e){}
+}
+function renderLayersPanel(){
+  const side=$("layersSide"); if(!side || !side.classList.contains("open")) return;
+  const edit=canEdit(), tree=$("layersTree");
+  tree.innerHTML="";
+  const counts={}; items.forEach(it=>{ counts[it.layer]=(counts[it.layer]||0)+1; });
+  mapLayers.forEach(l=>{
+    const vis=!layerHidden.has(l.id), open=expandedLayers.has(l.id), isAct=l.id===activeLayer;
+    const wrap=document.createElement("div"); wrap.style.marginBottom="6px";
+    const row=document.createElement("div");
+    row.className="lrow"+(edit&&isAct?" act":"")+(vis?"":" hid");
+    row.innerHTML=`<button class="lex" title="Развернуть">${open?"▾":"▸"}</button><button class="lvis" title="Показать/скрыть">${vis?"👁":"🚫"}</button><span class="nm">${esc(l.name)} <small>· ${counts[l.id]||0}</small></span>`+(edit?`<button class="lact" title="Рисовать в этот слой">${isAct?"●":"○"}</button><button class="lren" title="Переименовать">✏️</button><button class="ldel" title="Удалить слой">🗑</button>`:"");
+    const toggleOpen=()=>{ if(expandedLayers.has(l.id)) expandedLayers.delete(l.id); else expandedLayers.add(l.id); renderLayersPanel(); };
+    row.querySelector(".lex").onclick=toggleOpen;
+    row.querySelector(".nm").onclick=toggleOpen;
+    row.querySelector(".lvis").onclick=()=>toggleLayerVisible(l.id);
+    if(edit){
+      row.querySelector(".lact").onclick=()=>{ activeLayer=l.id; renderLayersPanel(); toast("Рисуем в слой: "+l.name); };
+      row.querySelector(".lren").onclick=()=>openNameModal("Переименовать слой", l.name, "Сохранить", v=>{
+        if(v===l.name) return;
+        saveHistory(); l.name=uniqueLayerName(v); renderAll();
+      }, 40);
+      row.querySelector(".ldel").onclick=()=>deleteLayer(l.id);
+    }
+    wrap.appendChild(row);
+    if(open){
+      const zl=document.createElement("div"); zl.className="zlist";
+      let any=false;
+      items.forEach((it,i)=>{
+        if(it.layer!==l.id) return; any=true;
+        const b=document.createElement("button");
+        b.className="zitem"+(i===selected?" sel":"")+(vis?"":" dim");
+        const icon=it.type==="area"?"⬡":it.type==="line"?"／":"●";
+        b.textContent=icon+" "+(it.name||"Без названия");
+        b.onclick=()=>focusItem(i);
+        zl.appendChild(b);
+      });
+      if(!any){ const e=document.createElement("div"); e.className="empty"; e.style.margin="2px 0"; e.textContent="В слое пока нет зон."; zl.appendChild(e); }
+      wrap.appendChild(zl);
+    }
+    tree.appendChild(wrap);
+  });
+  $("layersEdit").style.display = edit ? "" : "none";
+  if(edit){ const a=mapLayers.find(l=>l.id===activeLayer); $("layersHint").textContent="● — слой, в который рисуем сейчас: "+(a?a.name:"—")+". Новые зоны, точки и линии попадают туда."; }
+}
+function openLayersSide(){
+  toolsPanel.classList.remove("open"); propsPanel.classList.remove("open");
+  $("layersSide").classList.add("open");
+  renderLayersPanel();
+}
+function openLayerManager(){ openLayersSide(); }
+function showUndoBar(text){
+  $("undoText").textContent=text;
+  $("undoBar").classList.add("show");
+  clearTimeout(undoTimer);
+  undoTimer=setTimeout(()=>{ $("undoBar").classList.remove("show"); undoMark=-1; }, 3000);
+}
+function hideUndoBar(){ clearTimeout(undoTimer); $("undoBar").classList.remove("show"); undoMark=-1; }
+function deleteLayer(id){
+  if(!canEdit()){ toast("Слои меняют только админы"); return; }
+  if(mapLayers.length<=1){ toast("Нужен хотя бы один слой"); return; }
+  const l=mapLayers.find(x=>x.id===id); if(!l) return;
+  const n=countInLayer(id);
+  openConfirm("Удалить слой?","Точно удалить слой «"+l.name+"»? "+(n?"Все зоны в нём ("+zonesWord(n)+") тоже удалятся.":"В нём нет зон."),"Удалить",()=>{
+    if(!mapLayers.some(x=>x.id===id)) return;
+    if(tool!=="select") setTool("select");
+    holeModeFor=-1; points=[];
+    saveHistory(); undoMark=history.length;
+    items=items.filter(it=>it.layer!==id);
+    mapLayers=mapLayers.filter(x=>x.id!==id);
+    layerHidden.delete(id); expandedLayers.delete(id);
+    if(activeLayer===id) activeLayer=mapLayers[0].id;
+    selected=-1; editingItem=-1; editingVertex=-1; pickCycle={i:-1,idx:0};
+    renderAll(); updateEditZoneBtn();
+    showUndoBar("Слой «"+l.name+"» удалён"+(n?" ("+zonesWord(n)+")":""));
+  });
+}
+
+function splitByColors(){
+  const src0=activeLayer;
+  const groups={};
+  items.forEach(it=>{ if(it.layer===src0){ const c=(it.color||"#3979b9").toLowerCase(); (groups[c]=groups[c]||[]).push(it); } });
+  const cols=Object.keys(groups);
+  if(cols.length<2){ toast("В активном слое один цвет — делить нечего"); return; }
+  const lname=(mapLayers.find(l=>l.id===src0)||{}).name||"слой";
+  openConfirm("Разложить по цветам?","Слой «"+lname+"» разделится на "+cols.length+" слоёв по цвету зон. Потом их можно переименовать.","Разложить",()=>{
+    saveHistory();
+    cols.forEach(c=>{ const l=addLayer("Цвет "+c); groups[c].forEach(it=>{ it.layer=l.id; }); });
+    renderAll(); renderLayerManager();
+    toast("Готово: "+cols.length+" слоёв");
+  });
+}
+function openLayerPicker(title, cb, currentId){
+  $("layerPickTitle").textContent=title;
+  const list=$("layerPickList"); list.innerHTML="";
+  mapLayers.forEach(l=>{
+    const b=document.createElement("button");
+    b.textContent=(l.id===currentId?"✓ ":"")+l.name+" · "+countInLayer(l.id);
+    b.onclick=()=>{ closeModal("layerPick"); cb(l.id); };
+    list.appendChild(b);
+  });
+  const nb=document.createElement("button");
+  nb.textContent="➕ Новый слой…"; nb.className="toggle on";
+  nb.onclick=()=>{
+    closeModal("layerPick");
+    openNameModal("Новый слой","", "Создать", v=>{ saveHistory(); const l=addLayer(v); cb(l.id, true); }, 40);
+  };
+  list.appendChild(nb);
+  openModal("layerPick");
+}
+function moveSelectedToLayer(id, alreadySaved){
+  const it=items[selected]; if(!it) return;
+  if(!alreadySaved) saveHistory();
+  it.layer=id; layerHidden.delete(id);
+  renderAll(); renderObjects();
+  $("layerMoveBtn").textContent="📂 "+layerNameOf(it)+"  ▾";
+  toast("Перенесено в слой: "+layerNameOf(it));
+}
+
+/* ================= ИМПОРТ / ЭКСПОРТ KML/KMZ ================= */
+function kmlColor(c){
+  c=String(c||"").trim().toLowerCase();
+  if(!/^[0-9a-f]{8}$/.test(c)) return null;
+  return {hex:"#"+c.substr(6,2)+c.substr(4,2)+c.substr(2,2), a:parseInt(c.substr(0,2),16)/255};
+}
+function hexToKml(hex,a){
+  hex=String(hex||"#3979b9").replace("#","");
+  if(hex.length===3) hex=hex.split("").map(x=>x+x).join("");
+  if(!/^[0-9a-fA-F]{6}$/.test(hex)) hex="3979b9";
+  const aa=Math.round(Math.max(0,Math.min(1,a))*255).toString(16).padStart(2,"0");
+  return (aa+hex.substr(4,2)+hex.substr(2,2)+hex.substr(0,2)).toLowerCase();
+}
+function xmlEsc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c])); }
+function stripDesc(raw){
+  raw=String(raw||"");
+  let photo=null; const m=raw.match(/<img[^>]+src=["']([^"']+)["']/i); if(m && /^https?:\/\//i.test(m[1])) photo=m[1];
+  const lines=raw.replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").split(/\n/).map(x=>x.trim())
+    .filter(x=>x && !/^(опис|com_exlyo_[a-z_]+)\s*:\s*$/i.test(x));
+  return {desc:lines.join("\n").slice(0,2000), photo};
+}
+async function readKmzText(buf){
+  const u8=new Uint8Array(buf), dv=new DataView(buf);
+  let e=-1;
+  for(let i=u8.length-22;i>=Math.max(0,u8.length-65557);i--){ if(dv.getUint32(i,true)===0x06054b50){ e=i; break; } }
+  if(e<0) throw new Error("not zip");
+  const cnt=dv.getUint16(e+10,true); let off=dv.getUint32(e+16,true), best=null;
+  for(let n=0;n<cnt;n++){
+    if(dv.getUint32(off,true)!==0x02014b50) break;
+    const method=dv.getUint16(off+10,true), csize=dv.getUint32(off+20,true), nlen=dv.getUint16(off+28,true), elen=dv.getUint16(off+30,true), clen=dv.getUint16(off+32,true), lho=dv.getUint32(off+42,true);
+    const name=new TextDecoder().decode(u8.subarray(off+46,off+46+nlen));
+    if(/\.kml$/i.test(name) && (!best || /(^|\/)doc\.kml$/i.test(name))) best={method,csize,lho};
+    off+=46+nlen+elen+clen;
+  }
+  if(!best) throw new Error("no kml in kmz");
+  const lnl=dv.getUint16(best.lho+26,true), lel=dv.getUint16(best.lho+28,true);
+  const start=best.lho+30+lnl+lel, data=u8.subarray(start,start+best.csize);
+  if(best.method===0) return new TextDecoder().decode(data);
+  if(best.method===8){
+    const out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer();
+    return new TextDecoder().decode(out);
+  }
+  throw new Error("unsupported zip method");
+}
+function parseKml(text, fallbackName){
+  const doc=new DOMParser().parseFromString(text,"text/xml");
+  if(doc.getElementsByTagName("parsererror").length) throw new Error("bad kml");
+  const kids=(el,n)=>Array.from(el.children).filter(c=>c.localName===n);
+  const kid=(el,n)=>kids(el,n)[0]||null;
+  const txt=(el,n)=>{ const k=el?kid(el,n):null; return k?k.textContent.trim():""; };
+  const all=(root,n)=>Array.from(root.getElementsByTagNameNS("*",n));
+  const readStyle=st=>{
+    const o={}; const ps=kid(st,"PolyStyle"), ls=kid(st,"LineStyle");
+    if(ps){ o.fill=kmlColor(txt(ps,"color")); const f=txt(ps,"fill"); o.noFill = (f==="0"); }
+    if(ls){ o.line=kmlColor(txt(ls,"color")); const w=parseFloat(txt(ls,"width")); if(!isNaN(w)) o.w=w; }
+    return o;
+  };
+  const styles={}, smaps={};
+  all(doc,"Style").forEach(st=>{ const id=st.getAttribute("id"); if(id) styles[id]=readStyle(st); });
+  all(doc,"StyleMap").forEach(sm=>{
+    const id=sm.getAttribute("id"); if(!id) return;
+    kids(sm,"Pair").forEach(p=>{ if(txt(p,"key")==="normal"){ const u=txt(p,"styleUrl").replace(/^#/,""); if(u) smaps[id]=u; } });
+  });
+  const styleOf=pm=>{
+    const inl=kid(pm,"Style"); if(inl) return readStyle(inl);
+    let id=txt(pm,"styleUrl").replace(/^#/,""); if(smaps[id]) id=smaps[id];
+    return styles[id]||{};
+  };
+  const folderOf=pm=>{
+    let p=pm.parentNode;
+    while(p && p.nodeType===1){ if(p.localName==="Folder"){ const n=txt(p,"name"); if(n) return n; } p=p.parentNode; }
+    return null;
+  };
+  const coords=el=>{
+    const c=el?kid(el,"coordinates"):null; if(!c) return [];
+    const pts=[];
+    c.textContent.trim().split(/\s+/).forEach(t=>{ const p=t.split(","); const lng=parseFloat(p[0]), lat=parseFloat(p[1]); if(!isNaN(lat)&&!isNaN(lng)) pts.push({lat:+lat.toFixed(6),lng:+lng.toFixed(6)}); });
+    return pts;
+  };
+  const ring=el=>{ const r=coords(el); if(r.length>1 && r[0].lat===r[r.length-1].lat && r[0].lng===r[r.length-1].lng) r.pop(); return r; };
+  const docEl=all(doc,"Document")[0]; const docName=docEl?txt(docEl,"name"):"";
+  const groups=new Map(); let total=0;
+  const push=(lname,it)=>{ if(!groups.has(lname)) groups.set(lname,[]); groups.get(lname).push(it); total++; };
+  all(doc,"Placemark").forEach(pm=>{
+    const name=txt(pm,"name"), st=styleOf(pm), lname=folderOf(pm)||docName||fallbackName;
+    const dd=stripDesc(txt(pm,"description")); const extra={};
+    if(dd.desc) extra.desc=dd.desc; if(dd.photo) extra.photo=dd.photo;
+    all(pm,"Polygon").forEach(pg=>{
+      const ob=kid(pg,"outerBoundaryIs"); const outer=ob?ring(kid(ob,"LinearRing")):[];
+      if(outer.length<3) return;
+      const holes=kids(pg,"innerBoundaryIs").map(h=>ring(kid(h,"LinearRing"))).filter(h=>h.length>=3);
+      const base=(st.fill||st.line||{hex:"#3979b9"}).hex;
+      const it={type:"area",name,color:base,points:outer,fillOpacity: st.noFill?0:(st.fill?+st.fill.a.toFixed(2):0.3),strokeWidth: st.w===undefined?2:(st.w<0.01?0:Math.min(20,+st.w.toFixed(2))),...extra};
+      if(st.line) it.strokeColor=st.line.hex;
+      if(holes.length) it.holes=holes;
+      push(lname,it);
+    });
+    all(pm,"LineString").forEach(ls=>{
+      const pts=coords(ls); if(pts.length<2) return;
+      push(lname,{type:"line",name,color:(st.line||{hex:"#3979b9"}).hex,points:pts,strokeWidth:st.w===undefined?3:Math.min(20,Math.max(1,st.w)),...extra});
+    });
+    all(pm,"Point").forEach(pt=>{
+      const c=coords(pt)[0]; if(!c) return;
+      push(lname,{type:"point",name,color:"#3979b9",lat:c.lat,lng:c.lng,pointRadius:9,...extra});
+    });
+  });
+  return {groups,total};
+}
+async function importKmlFile(file){
+  if(!canEdit()){ toast("Импорт — только для админов и своей карты"); return; }
+  if(file.size>40*1024*1024){ toast("Файл слишком большой"); return; }
+  toast("Читаю файл…");
+  try{
+    const isKmz=/\.kmz$/i.test(file.name) || /kmz/i.test(file.type);
+    const text = isKmz ? await readKmzText(await file.arrayBuffer()) : await file.text();
+    const base=file.name.replace(/\.(kmz|kml)$/i,"").trim()||"Импорт";
+    const res=parseKml(text, base);
+    if(!res.total){ toast("В файле нет зон, линий или точек"); return; }
+    saveHistory();
+    const emptyBase=mapLayers.find(l=>l.id==="base" && countInLayer("base")===0);
+    if(emptyBase && mapLayers.length===1){ mapLayers=[]; }
+    let minLat=90,maxLat=-90,minLng=180,maxLng=-180, firstLayer=null;
+    res.groups.forEach((arr,lname)=>{
+      const l=addLayer(lname); if(!firstLayer) firstLayer=l;
+      arr.forEach(it=>{
+        it.layer=l.id; items.push(it);
+        (it.points||[{lat:it.lat,lng:it.lng}]).forEach(p=>{ minLat=Math.min(minLat,p.lat); maxLat=Math.max(maxLat,p.lat); minLng=Math.min(minLng,p.lng); maxLng=Math.max(maxLng,p.lng); });
+      });
+    });
+    if(firstLayer) activeLayer=firstLayer.id;
+    selected=-1; renderAll(); updateEditZoneBtn();
+    try{ if(map && maxLat>=minLat) map.fitBounds([[minLat,minLng],[maxLat,maxLng]], {padding:[30,30], animate:false}); }catch(e){}
+    toast("Импортировано: "+res.total+" объектов, слоёв: "+res.groups.size);
+  }catch(err){
+    toast("Не удалось прочитать файл: "+String(err.message||err).slice(0,40));
+  }
+}
+function itemKml(it){
+  let desc=it.desc||""; if(it.photo && /^https?:\/\//i.test(it.photo)) desc+=(desc?"\n":"")+it.photo;
+  let s="<Placemark><name>"+xmlEsc(it.name||"")+"</name>"+(desc?"<description>"+xmlEsc(desc)+"</description>":"");
+  const ring=p=>p.concat(p.length?[p[0]]:[]).map(q=>q.lng+","+q.lat+",0").join(" ");
+  if(it.type==="area"){
+    const sw=(it.strokeWidth!==undefined?it.strokeWidth:2), fo=(it.fillOpacity!==undefined?it.fillOpacity:0.5);
+    const sc=it.strokeColor||borderColorFromFill(it.color||"#3979b9",-0.35);
+    s+="<Style><LineStyle><color>"+hexToKml(sc,1)+"</color><width>"+Math.max(0.001,sw)+"</width></LineStyle><PolyStyle><color>"+hexToKml(it.color,fo)+"</color><fill>"+(fo>0?1:0)+"</fill><outline>"+(sw>0?1:0)+"</outline></PolyStyle></Style>";
+    s+="<Polygon><outerBoundaryIs><LinearRing><coordinates>"+ring(it.points)+"</coordinates></LinearRing></outerBoundaryIs>";
+    (it.holes||[]).forEach(h=>{ s+="<innerBoundaryIs><LinearRing><coordinates>"+ring(h)+"</coordinates></LinearRing></innerBoundaryIs>"; });
+    s+="</Polygon>";
+  } else if(it.type==="line"){
+    s+="<Style><LineStyle><color>"+hexToKml(it.strokeColor||it.color,1)+"</color><width>"+(it.strokeWidth!==undefined?it.strokeWidth:5)+"</width></LineStyle></Style>";
+    s+="<LineString><tessellate>1</tessellate><coordinates>"+it.points.map(q=>q.lng+","+q.lat+",0").join(" ")+"</coordinates></LineString>";
+  } else if(it.type==="point"){
+    s+="<Style><IconStyle><color>"+hexToKml(it.color,1)+"</color></IconStyle></Style>";
+    s+="<Point><coordinates>"+it.lng+","+it.lat+",0</coordinates></Point>";
+  }
+  return s+"</Placemark>";
+}
+function buildKml(docName, its, lys){
+  let s='<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>'+xmlEsc(docName)+"</name>";
+  lys.forEach(l=>{
+    const inL=its.filter(it=>it.layer===l.id); if(!inL.length) return;
+    s+="<Folder><name>"+xmlEsc(l.name)+"</name>"+inL.map(itemKml).join("")+"</Folder>";
+  });
+  return s+"</Document></kml>";
+}
+let crcTable=null;
+function crc32(u8){
+  if(!crcTable){ crcTable=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1); crcTable[n]=c>>>0; } }
+  let crc=0xFFFFFFFF; for(let i=0;i<u8.length;i++) crc=crcTable[(crc^u8[i])&0xFF]^(crc>>>8);
+  return (crc^0xFFFFFFFF)>>>0;
+}
+function makeZip(fname, data){
+  const nm=new TextEncoder().encode(fname), crc=crc32(data), sz=data.length;
+  const lh=new Uint8Array(30+nm.length), lv=new DataView(lh.buffer);
+  lv.setUint32(0,0x04034b50,true); lv.setUint16(4,20,true); lv.setUint16(6,0x0800,true); lv.setUint16(8,0,true); lv.setUint16(10,0,true); lv.setUint16(12,0x21,true);
+  lv.setUint32(14,crc,true); lv.setUint32(18,sz,true); lv.setUint32(22,sz,true); lv.setUint16(26,nm.length,true); lv.setUint16(28,0,true); lh.set(nm,30);
+  const cd=new Uint8Array(46+nm.length), cv=new DataView(cd.buffer);
+  cv.setUint32(0,0x02014b50,true); cv.setUint16(4,20,true); cv.setUint16(6,20,true); cv.setUint16(8,0x0800,true); cv.setUint16(10,0,true); cv.setUint16(12,0,true); cv.setUint16(14,0x21,true);
+  cv.setUint32(16,crc,true); cv.setUint32(20,sz,true); cv.setUint32(24,sz,true); cv.setUint16(28,nm.length,true); cv.setUint32(42,0,true); cd.set(nm,46);
+  const eo=new Uint8Array(22), ev=new DataView(eo.buffer);
+  ev.setUint32(0,0x06054b50,true); ev.setUint16(8,1,true); ev.setUint16(10,1,true); ev.setUint32(12,cd.length,true); ev.setUint32(16,lh.length+sz,true);
+  return new Blob([lh,data,cd,eo],{type:"application/vnd.google-earth.kmz"});
+}
+function downloadBlob(blob,filename){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1500);
+}
+function safeName(s){ return (String(s||"map").replace(/[^\p{L}\p{N}_-]+/gu,"_").replace(/^_+|_+$/g,"")||"map").slice(0,50); }
+function gatherScope(scope){
+  if(scope==="zone"){
+    const it=items[selected]; if(!it) return null;
+    const l=mapLayers.find(x=>x.id===it.layer)||mapLayers[0];
+    return {items:cloneItems([it]), layers:cloneItems([l]), label:it.name||"zone"};
+  }
+  if(scope.indexOf("layer:")===0){
+    const id=scope.slice(6), l=mapLayers.find(x=>x.id===id); if(!l) return null;
+    return {items:cloneItems(items.filter(it=>it.layer===id)), layers:cloneItems([l]), label:l.name};
+  }
+  return {items:cloneItems(items), layers:cloneItems(mapLayers), label:(mode==="my"&&curProj)?curProj.name:"war-colaps-map"};
+}
+function openExport(){
+  if(!canEdit()){ toast("Экспорт — только для админов и своей карты"); return; }
+  toolsPanel.classList.remove("open");
+  const sel=$("expScope"); sel.innerHTML="";
+  const add=(v,t)=>{ const o=document.createElement("option"); o.value=v; o.textContent=t; sel.appendChild(o); };
+  add("all","Всю карту");
+  if(selected>=0 && items[selected]) add("zone","Выбранную зону: "+(items[selected].name||"без названия"));
+  mapLayers.forEach(l=>add("layer:"+l.id,"Слой: "+l.name+" ("+countInLayer(l.id)+")"));
+  if(selected>=0 && items[selected]) sel.value="zone"; 
+  openModal("exportModal");
+}
+function clipSave(obj){
+  clipMem=obj;
+  try{ localStorage.setItem("wc_clip_v92", JSON.stringify(obj)); }catch(e){}
+}
+function clipLoad(){
+  if(clipMem) return clipMem;
+  try{ const d=JSON.parse(localStorage.getItem("wc_clip_v92")||"null"); if(d && Array.isArray(d.items)) return d; }catch(e){}
+  return null;
+}
+function pasteClip(){
+  if(!canEdit()){ toast("Вставка — только для админов и своей карты"); return; }
+  const c=clipLoad();
+  if(!c || !c.items.length){ toast("Буфер пуст. Сначала «Экспорт / копировать» → «Копировать»"); return; }
+  toolsPanel.classList.remove("open");
+  saveHistory();
+  const idMap={};
+  const srcLayers = Array.isArray(c.layers)&&c.layers.length ? c.layers : [{id:"base",name:"Вставка"}];
+  srcLayers.forEach(l=>{ idMap[l.id]=addLayer(l.name).id; });
+  const fresh=cloneItems(c.items);
+  fresh.forEach(it=>{ it.layer=idMap[it.layer] || Object.values(idMap)[0]; items.push(it); });
+  activeLayer=Object.values(idMap)[0];
+  selected=-1; renderAll(); updateEditZoneBtn();
+  toast("Вставлено: "+fresh.length+" объектов");
+}
+
+function hasUnsaved(){ return JSON.stringify(items)!==JSON.stringify(savedItems) || JSON.stringify(mapLayers)!==JSON.stringify(savedLayers); }
+function saveMyMap(){
+  if(!curProj){ toast("Проект не выбран"); return; }
+  try{
+    savedItems = cloneItems(items); savedLayers = cloneItems(mapLayers);
+    writeProj(curProj.id, {items, layers:mapLayers, saved:savedItems, savedLayers});
+    if(!localStorage.getItem(LS_PROJ_PREFIX+curProj.id)) throw Error("empty");
+    touchIndex(curProj.id, items.length);
+    dirty=false;
+    toast("Сохранено: "+curProj.name+" ✓");
+  }catch(e){ toast("Не удалось сохранить: память браузера"); }
+}
+function discardMyChanges(){
+  if(!curProj) return;
+  try{
+    items = cloneItems(savedItems); mapLayers = cloneItems(savedLayers);
+    if(!mapLayers.some(l=>l.id===activeLayer)) activeLayer=mapLayers[0].id;
+    writeProj(curProj.id, {items, layers:mapLayers, saved:savedItems, savedLayers});
+    touchIndex(curProj.id, items.length);
+    dirty=false;
+  }catch(e){}
+}
+
+function uid(){ return "p"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+function fmtDate(ts){ try{ return new Date(ts).toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit"}); }catch(e){ return ""; } }
+function openModal(id){ $(id).classList.add("open"); }
+function closeModal(id){ $(id).classList.remove("open"); }
+
+function migrateOldMy(){
+  try{
+    if(localStorage.getItem(LS_PROJ_INDEX)!==null) return;
+    let cur=null, sv=null;
+    try{ const a=localStorage.getItem(LS_MY); if(a) cur=JSON.parse(a).items; }catch(e){}
+    try{ const b=localStorage.getItem(LS_MY_SAVED); if(b) sv=JSON.parse(b).items; }catch(e){}
+    const base = Array.isArray(cur) ? cur : (Array.isArray(sv) ? sv : null);
+    const idx=[];
+    if(base && base.length){
+      const id=uid();
+      writeProj(id, {items:base, layers:null, saved:Array.isArray(sv)?sv:base, savedLayers:null});
+      idx.push({id, name:"Моя карта", updatedAt:Date.now(), count:base.length});
+    }
+    writeIndex(idx);
+  }catch(e){}
+}
+
+function renderProjList(){
+  const list=$("projList"); list.innerHTML="";
+  const idx=readIndex().slice().sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  if(!idx.length){ list.innerHTML='<div class="empty">Проектов пока нет. Нажми «Сделать ещё один».</div>'; return; }
+  idx.forEach(p=>{
+    const d=document.createElement("div"); d.className="proj-item";
+    d.innerHTML=`<b>${esc(p.name||"Без названия")}</b><small>Объектов: ${p.count||0} · ${esc(fmtDate(p.updatedAt))}</small>`;
+    const cancel=()=>clearTimeout(projPressTimer);
+    d.addEventListener("pointerdown", e=>{
+      projLongFired=false; cancel(); d._x=e.clientX; d._y=e.clientY;
+      projPressTimer=setTimeout(()=>{ projLongFired=true; openProjActions(p.id); }, 500);
+    });
+    d.addEventListener("pointermove", e=>{ if(Math.abs(e.clientX-d._x)>10 || Math.abs(e.clientY-d._y)>10) cancel(); });
+    d.addEventListener("pointerup", cancel);
+    d.addEventListener("pointerleave", cancel);
+    d.addEventListener("pointercancel", cancel);
+    d.addEventListener("contextmenu", e=>{ e.preventDefault(); cancel(); projLongFired=true; openProjActions(p.id); });
+    d.addEventListener("click", ()=>{ if(projLongFired){ projLongFired=false; return; } openProject(p.id); });
+    list.appendChild(d);
+  });
+}
+function openProjList(){ renderProjList(); openModal("projModal"); }
+function openProject(id){
+  const p=readIndex().find(x=>x.id===id);
+  if(!p){ toast("Проект не найден"); renderProjList(); return; }
+  curProj={id:p.id, name:p.name};
+  closeModal("projModal");
+  showMap("my");
+}
+function openNameModal(title, value, okText, cb, maxLen){
+  nameCb=cb; nameMax=maxLen||60; $("nameInput").maxLength=nameMax;
+  $("nameTitle").textContent=title;
+  $("nameInput").value=value||"";
+  $("nameOk").textContent=okText||"Готово";
+  openModal("nameModal");
+  setTimeout(()=>{ $("nameInput").focus(); $("nameInput").select(); }, 50);
+}
+function openConfirm(title, text, okText, cb){
+  confirmCb=cb;
+  $("confirmTitle").textContent=title;
+  $("confirmText").textContent=text;
+  $("confirmOk").textContent=okText||"Да";
+  openModal("confirmModal");
+}
+function createProject(){
+  const n=readIndex().length+1;
+  openNameModal("Новый проект", "Проект "+n, "Создать", name=>{
+    try{
+      const id=uid(); const idx=readIndex();
+      idx.push({id, name, updatedAt:Date.now(), count:0});
+      writeProj(id, {items:[], layers:[{id:"base",name:"Основной"}], saved:[], savedLayers:[{id:"base",name:"Основной"}]});
+      writeIndex(idx);
+      openProject(id);
+    }catch(e){ toast("Не удалось создать проект"); }
+  });
+}
+function openProjActions(id){
+  const p=readIndex().find(x=>x.id===id); if(!p) return;
+  actionProjId=id;
+  $("projActTitle").textContent=p.name||"Без названия";
+  openModal("projActions");
+}
+function renameProject(){
+  const id=actionProjId; const idx=readIndex(); const p=idx.find(x=>x.id===id); if(!p) return;
+  closeModal("projActions");
+  openNameModal("Переименовать", p.name, "Сохранить", name=>{
+    try{ const i2=readIndex(); const q=i2.find(x=>x.id===id); if(q){ q.name=name; writeIndex(i2); } if(curProj && curProj.id===id) curProj.name=name; }
+    catch(e){ toast("Не удалось переименовать"); }
+    renderProjList();
+  });
+}
+function deleteProject(){
+  const id=actionProjId; const p=readIndex().find(x=>x.id===id); if(!p) return;
+  closeModal("projActions");
+  openConfirm("Удалить проект?", "«"+(p.name||"Без названия")+"» будет удалён навсегда.", "Удалить", ()=>{
+    try{
+      localStorage.removeItem(LS_PROJ_PREFIX+id);
+      writeIndex(readIndex().filter(x=>x.id!==id));
+      if(curProj && curProj.id===id) curProj=null;
+      toast("Проект удалён");
+    }catch(e){ toast("Не удалось удалить"); }
+    renderProjList();
+  });
+}
+function exportProject(){
+  const id=actionProjId; const p=readIndex().find(x=>x.id===id); if(!p) return;
+  const pr=readProj(id);
+  const b=new Blob([JSON.stringify({app:"War Colaps Map Studio",version:"0.9.3",name:p.name,layers:pr.layers,items:pr.items},null,2)],{type:"application/json"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+  a.download=(String(p.name||"project").replace(/[^\p{L}\p{N}_-]+/gu,"_")||"project")+".json"; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  closeModal("projActions");
+}
+function openMyExitModal(){
+  const adm = (mode==="admin");
+  myExitModal.querySelector("h2").textContent = adm ? "Выйти из редактора?" : "Выйти из своей карты?";
+  myExitModal.querySelector("p").textContent = adm ? "Правки ещё не в репозитории. Сохрани, чтобы их увидели все. Если выйти без сохранения, черновик останется на этом телефоне." : "Изменения с последнего сохранения будут потеряны, если выйти без сохранения.";
+  $("myExitSave").textContent = adm ? "⇪ Сохранить в репозиторий" : "💾 Сохранить";
+  $("myExitDiscard").textContent = adm ? "Выйти (черновик останется)" : "✖ Выйти без сохранения";
+  myExitModal.classList.add("open");
+}
+function closeMyExitModal(){ myExitModal.classList.remove("open"); }
+
+document.addEventListener("DOMContentLoaded", ()=>{
+  updateMenuDate();
+  try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
+  migrateOldMy();
+
+  $("btnMainView").onclick = ()=>showMap("view");
+  $("btnMyMap").onclick = openProjList;
+  $("projClose").onclick = ()=>closeModal("projModal");
+  $("projNew").onclick = createProject;
+  $("openLayerMgr").onclick = openLayerManager;
+  $("layersSideBtn").onclick = ()=>{ const s=$("layersSide"); if(s.classList.contains("open")) s.classList.remove("open"); else openLayersSide(); };
+  $("closeLayersSide").onclick = ()=>$("layersSide").classList.remove("open");
+  $("undoBtn").onclick = ()=>{
+    if(undoMark>0 && undoMark===history.length){ hideUndoBar(); undo(); toast("Слой возвращён"); renderLayersPanel(); }
+    else { hideUndoBar(); toast("Вернуть уже нельзя: были другие правки"); }
+  };
+  $("layerAdd").onclick = ()=>{ openNameModal("Новый слой","","Создать",v=>{ saveHistory(); const l=addLayer(v); activeLayer=l.id; expandedLayers.add(l.id); renderAll(); },40); };
+  $("layerColors").onclick = splitByColors;
+  $("layerPickCancel").onclick = ()=>closeModal("layerPick");
+  $("layerMoveBtn").onclick = ()=>{
+    if(selected<0 || !items[selected]){ toast("Сначала выбери зону"); return; }
+    if(!canEdit()){ toast("Нужен пароль админа"); return; }
+    openLayerPicker("Перенести в слой", moveSelectedToLayer, items[selected].layer);
+  };
+  $("importKml").onchange = e=>{ const f=e.target.files[0]; e.target.value=""; if(f){ toolsPanel.classList.remove("open"); importKmlFile(f); } };
+  $("openExport").onclick = openExport;
+  $("pasteClip").onclick = pasteClip;
+  $("exportClose").onclick = ()=>closeModal("exportModal");
+  $("expCopy").onclick = ()=>{
+    const g=gatherScope($("expScope").value); if(!g){ toast("Нечего копировать"); return; }
+    clipSave({items:g.items,layers:g.layers,label:g.label,at:Date.now()});
+    closeModal("exportModal"); toast("Скопировано: "+g.items.length+" объектов");
+  };
+  const doExport=kmz=>{
+    const g=gatherScope($("expScope").value); if(!g||!g.items.length){ toast("Нечего скачивать"); return; }
+    const kml=buildKml(g.label,g.items,g.layers), bytes=new TextEncoder().encode(kml), fn=safeName(g.label);
+    if(kmz) downloadBlob(makeZip("doc.kml",bytes), fn+".kmz"); else downloadBlob(new Blob([bytes],{type:"application/vnd.google-earth.kml+xml"}), fn+".kml");
+    closeModal("exportModal"); toast("Файл скачан");
+  };
+  $("expKmz").onclick = ()=>doExport(true);
+  $("expKml").onclick = ()=>doExport(false);
+  ["layerPick","exportModal"].forEach(id=>{ $(id).onclick = e=>{ if(e.target===$(id)) closeModal(id); }; });
+  $("projRename").onclick = renameProject;
+  $("projDelete").onclick = deleteProject;
+  $("projExport").onclick = exportProject;
+  $("projActCancel").onclick = ()=>closeModal("projActions");
+  $("nameCancel").onclick = ()=>{ closeModal("nameModal"); nameCb=null; };
+  $("nameOk").onclick = ()=>{
+    const v=$("nameInput").value.trim().slice(0,nameMax);
+    if(!v){ toast("Введи название"); return; }
+    closeModal("nameModal"); const cb=nameCb; nameCb=null; if(cb) cb(v);
+  };
+  $("nameInput").addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); $("nameOk").click(); } });
+  $("confirmCancel").onclick = ()=>{ closeModal("confirmModal"); confirmCb=null; };
+  $("confirmOk").onclick = ()=>{ closeModal("confirmModal"); const cb=confirmCb; confirmCb=null; if(cb) cb(); };
+  ["projModal","projActions","nameModal","confirmModal"].forEach(id=>{
+    $(id).onclick = e=>{ if(e.target===$(id)){ closeModal(id); if(id==="nameModal") nameCb=null; if(id==="confirmModal") confirmCb=null; } };
+  });
+  $("btnAdminEdit").onclick = ()=>{ if(isAdmin){ showMap("admin"); return; } openPassModal(()=>{ showMap("admin"); }); };
+  $("backToMenu").onclick = ()=>{
+    if(mode==="my" && hasUnsaved()){ openMyExitModal(); return; }
+    if(mode==="admin" && isAdmin && adminUnpushed){ openMyExitModal(); return; }
+    showMenu();
+  };
+
+  $("mySaveBtn").onclick = saveMyMap;
+  $("myExitContinue").onclick = closeMyExitModal;
+  $("myExitSave").onclick = async ()=>{ if(mode==="admin"){ if(await pushDay()){ closeMyExitModal(); showMenu(); } return; } saveMyMap(); closeMyExitModal(); showMenu(); };
+  $("myExitDiscard").onclick = ()=>{ if(mode==="admin"){ closeMyExitModal(); showMenu(); return; } discardMyChanges(); closeMyExitModal(); showMenu(); };
+  myExitModal.onclick = (e)=>{ if(e.target===myExitModal) closeMyExitModal(); };
+
+  $("edgeDelete").onclick = edgeDeleteVertex;
+  $("edgeAdd").onclick = edgeAddMidpoint;
+  $("edgeCancel").onclick = closeEdgeModal;
+  edgeModal.onclick = (e)=>{ if(e.target===edgeModal) closeEdgeModal(); };
+
+  loginSquare.onclick = ()=>{ if(isAdmin){ setAdmin(false); return; } openPassModal(()=>{ setAdmin(true); }); };
+  adminDot.onclick = ()=>{ if(isAdmin){ setAdmin(false); return; } openPassModal(()=>{ setAdmin(true); }); };
+
+  dateBtn.onclick = openCalendar;
+  $("unlockBtn").onclick = ()=>{
+    const key=kyivDateKey(currentDate);
+    openConfirm("Править прошлый день?","Ты меняешь карту за "+key+". Когда сохранишь в репозиторий, это увидят все зрители.","Разрешить",()=>{
+      pastUnlocked=true; updateAdminUI(); updateStatus(); updateEditZoneBtn(); toast("Правка этого дня разрешена");
+    });
+  };
+  $("calPrev").onclick = ()=>{ calMonth--; if(calMonth<0){calMonth=11; calYear--;} renderCalendar(); };
+  $("calNext").onclick = ()=>{ calMonth++; if(calMonth>11){calMonth=0; calYear++;} renderCalendar(); };
+  $("calToday").onclick = ()=>{ $("calBack").classList.remove("open"); goToDate(maxAvailableKey()); };
+  $("calBack").onclick = (e)=>{ if(e.target===$("calBack")) $("calBack").classList.remove("open"); };
+
+  layersBtn.onclick = (e)=>{ e.stopPropagation(); layersPanel.classList.toggle("open"); };
+  document.addEventListener("click", e=>{
+    if(!layersPanel.contains(e.target) && e.target!==layersBtn) layersPanel.classList.remove("open");
+  });
+  document.querySelectorAll(".layers-panel button[data-layer]").forEach(b=>{
+    b.onclick = ()=>{ setTile(b.dataset.layer); layersPanel.classList.remove("open"); };
+  });
+
+  $("openTools").onclick = ()=>{ if(!canEdit()) return; toolsPanel.classList.add("open"); $("layersSide").classList.remove("open"); };
+  $("toolsFab").onclick = ()=>{ if(!canEdit()) return; toolsPanel.classList.add("open"); $("layersSide").classList.remove("open"); };
+  $("closeTools").onclick = ()=>toolsPanel.classList.remove("open");
+  $("propsFab").onclick = ()=>{
+    if(!canEdit()) return;
+    if(selected<0 || !items[selected]){ toast("Сначала выбери зону"); return; }
+    syncPropsInputs(items[selected]);
+    propsPanel.classList.add("open");
+    renderObjects();
+  };
+  $("closeProps").onclick = ()=>propsPanel.classList.remove("open");
+
+  document.querySelectorAll(".tool").forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+  $("photoFrame").addEventListener("pointerdown",e=>{ if(e.target.closest(".photo-handle")) return; photoPointerStart(e,"move"); });
+  $("photoRotate").addEventListener("pointerdown",e=>photoPointerStart(e,"rotate"));
+  $("photoResize").addEventListener("pointerdown",e=>photoPointerStart(e,"resize"));
+  window.addEventListener("pointermove",photoPointerMove);
+  window.addEventListener("pointerup",photoPointerEnd);
+  $("photoShot").onclick=openPhotoExport;
+  $("photoCancel").onclick=()=>$("photoExportBack").classList.remove("open");
+  $("photoExportBack").addEventListener("click",e=>{if(e.target===$("photoExportBack")) $("photoExportBack").classList.remove("open");});
+  document.querySelectorAll("#photoQuality button").forEach(b=>b.onclick=()=>{
+    photoQuality=Number(b.dataset.quality)||1080;
+    document.querySelectorAll("#photoQuality button").forEach(x=>x.classList.toggle("active",x===b));
+    $("photoQualityInfo").textContent=`${photoQuality===3840?"4K":photoQuality===2560?"2K":photoQuality===1920?"1080p":"720p"} · длинная сторона ${photoQuality}px`;
+  });
+  $("photoDownload").onclick=downloadPhotoMap;
+  finishBtn.onclick = finishShape;
+
+  $("shareSiteBtn").onclick = async ()=>{
+    const url=window.location.href.split("#")[0];
+    try{
+      if(navigator.share){ await navigator.share({title:"War Colaps Map Studio",text:"Интерактивная карта War Colaps",url}); }
+      else if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(url); toast("Ссылка на сайт скопирована"); }
+      else { openNameModal("Ссылка на сайт",url,"Закрыть",()=>{},2000); }
+    }catch(err){ if(err && err.name!=="AbortError") toast("Не удалось поделиться ссылкой"); }
+  };
+  $("zoomIn").onclick = ()=>{ if(map) map.zoomIn(); };
+  $("zoomOut").onclick = ()=>{ if(map) map.zoomOut(); };
+  $("undo").onclick = undo;
+  $("redo").onclick = redo;
+  $("snapToggle").onclick = (e)=>{ snapOn=!snapOn; e.currentTarget.classList.toggle("on", snapOn); updateStatus(); };
+  $("snapRadius").oninput = (e)=>{ snapRadiusPx=+e.target.value; snapVal.textContent=snapRadiusPx; };
+  $("strokeWidth").oninput = (e)=>{ swVal.textContent=e.target.value; };
+  $("pointRadius").oninput = (e)=>{ prVal.textContent=e.target.value; };
+  $("fillOp").oninput = (e)=>{ $("foVal").textContent=e.target.value; };
+  initColorPicker();
+  $("infoClose").onclick = ()=>{ selected=-1; renderAll(); };
+  $("photoUrlBtn").onclick = ()=>{
+    if(selected<0 || !items[selected]){ toast("Сначала выбери зону"); return; }
+    const cur = pendingPhoto!==undefined ? pendingPhoto : (items[selected].photo||"");
+    openNameModal("Ссылка на фото", /^https?:/i.test(cur)?cur:"", "Готово", v=>{
+      if(!safePhotoUrl(v)){ toast("Нужна ссылка, начинающаяся с http"); return; }
+      pendingPhoto=v; updatePhotoPrev(); toast("Фото выбрано — нажми «Применить»");
+    }, 1000);
+  };
+  $("photoClear").onclick = ()=>{ pendingPhoto=""; updatePhotoPrev(); };
+  $("photoFile").onchange = (e)=>{
+    const f=e.target.files[0]; e.target.value="";
+    if(!f) return;
+    if(selected<0 || !items[selected]){ toast("Сначала выбери зону"); return; }
+    const rd=new FileReader();
+    rd.onload=()=>{
+      const img=new Image();
+      img.onload=()=>{
+        const k=Math.min(1, 900/Math.max(img.width,img.height));
+        const c=document.createElement("canvas"); c.width=Math.max(1,Math.round(img.width*k)); c.height=Math.max(1,Math.round(img.height*k));
+        c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+        pendingPhoto=c.toDataURL("image/jpeg",0.72); updatePhotoPrev(); toast("Фото выбрано — нажми «Применить»");
+      };
+      img.onerror=()=>toast("Не удалось прочитать фото");
+      img.src=rd.result;
+    };
+    rd.readAsDataURL(f);
+  };
+
+  $("apply").onclick = ()=>{
+    if(selected<0 || !items[selected]){ toast("Выбери объект"); return; }
+    if(!canEdit()){ toast("Нужен пароль"); return; }
+    saveHistory();
+    const it=items[selected];
+    it.name = $("name").value || "Без названия";
+    const newColor = $("color").value;
+    if(it.strokeColor && it.color!==newColor) it.strokeColor = newColor;
+    it.color = newColor;
+    const dsc = $("desc").value.trim();
+    if(dsc) it.desc = dsc; else delete it.desc;
+    if(pendingPhoto!==undefined){ if(pendingPhoto) it.photo = pendingPhoto; else delete it.photo; pendingPhoto=undefined; }
+    if(it.type==="area") it.fillOpacity = (+$("fillOp").value)/100;
+    if(it.type==="area"||it.type==="line") it.strokeWidth = +$("strokeWidth").value;
+    if(it.type==="point") it.pointRadius = +$("pointRadius").value;
+    renderAll();
+  };
+  editZoneBtn.onclick = ()=>{
+    if(selected<0 || !items[selected]){ toast("Выбери объект"); return; }
+    if(!canEdit()){ toast("Нужен пароль"); return; }
+    const it = items[selected];
+    if(it.type!=="area" && it.type!=="line"){ toast("Только для области/линии"); return; }
+    if(editingItem===selected){
+      editingItem=-1; editingVertex=-1;
+      hint("Режим вершин выключен");
+    } else {
+      editingItem=selected; editingVertex=-1;
+      hint("Вершины: тяни — двигать, тап по вершине — меню (удалить/добавить), тап по ребру — то же");
+    }
+    renderAll(); updateEditZoneBtn();
+  };
+  addHoleBtn.onclick = ()=>{
+    if(selected<0 || !items[selected] || items[selected].type!=="area"){ toast("Выбери область"); return; }
+    if(!canEdit()){ toast("Нужен пароль"); return; }
+    const hi = selected;
+    propsPanel.classList.remove("open");
+    setTool("area");
+    holeModeFor = hi;
+    hint("Нарисуй дыру (контур внутри области) и нажми ＋");
+  };
+  $("deleteObj").onclick = ()=>{ if(selected<0){ toast("Ничего не выбрано"); return; } deleteItem(selected); };
+
+  $("saveMainJson").onclick = ()=>{
+    const b=new Blob([JSON.stringify({app:"War Colaps Map Studio",version:"0.9.3",updatedAt:Date.now(),layers:mapLayers,items})],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download="main-map.json"; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $("uploadMainGithub").onclick = saveToGithub;
+  $("reloadMainJson").onclick = loadFromGithub;
+
+  $("save").onclick = ()=>{
+    const key = kyivDateKey(currentDate);
+    const b=new Blob([JSON.stringify({app:"War Colaps Map Studio",version:"0.9.3",date:key,layers:mapLayers,items},null,2)],{type:"application/json"});
+    const a=document.createElement("a"); a.href=URL.createObjectURL(b); a.download=`map-${key}.json`; a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  };
+  $("load").onchange = (e)=>{
+    const f=e.target.files[0]; if(!f) return;
+    const rd=new FileReader();
+    rd.onload=()=>{
+      try{
+        const d=JSON.parse(rd.result);
+        if(!Array.isArray(d.items)) throw Error();
+        saveHistory(); setState(d.items,d.layers); selected=-1; editingItem=-1; renderAll(); updateEditZoneBtn();
+        toast(`Загружено: ${items.length}`);
+      }catch(err){ toast("Не удалось прочитать JSON"); }
+    };
+    rd.readAsText(f); e.target.value="";
+  };
+
+  $("passCancel").onclick = ()=>closePassModal();
+  $("passOk").onclick = async ()=>{
+    const pwd = $("passInput").value;
+    const tok = $("tokenInput").value.trim();
+    const rep = $("repoInput").value.trim();
+    if(tok) localStorage.setItem(LS_TOKEN, tok);
+    if(rep) localStorage.setItem(LS_REPO, rep);
+    if(!pwd && tok){ setAdmin(true); const cb=pendingAdminAction; closePassModal(); if(cb) cb(); return; }
+    const ok = await checkPassword(pwd);
+    if(ok){ setAdmin(true); const cb=pendingAdminAction; closePassModal(); if(cb) cb(); }
+    else { toast("Неверный пароль"); }
+  };
+  $("logoutBtn").onclick = ()=>{ localStorage.removeItem(LS_TOKEN); setAdmin(false); closePassModal(); toast("Выход"); };
+});
+
+})();
+</script>
+</body></html>
