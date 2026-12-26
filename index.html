@@ -781,6 +781,35 @@ textarea{width:100%;min-height:84px;padding:9px;background:#101720;border:1px so
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
+"use strict";
+/* Хранилище в IndexedDB. Старые данные в localStorage не удаляются. */
+const wcReady=f=>document.readyState==="loading"?document.addEventListener("DOMContentLoaded",f):f();
+const store=(()=>{
+  const mem=new Map(), ls=window.localStorage, keep=k=>/token|gh_repo/i.test(k);
+  let db=null;
+  const fail=()=>{ if(window.toast) window.toast("Не удалось сохранить на телефоне. Сделай экспорт карты"); };
+  const write=(k,v)=>{ try{ const t=db.transaction("kv","readwrite"), o=t.objectStore("kv");
+      v===null?o.delete(k):o.put(v,k); t.onabort=fail; }catch(e){ fail(); } };
+  const api={
+    getItem(k){ k=String(k); if(!db||keep(k)) return ls.getItem(k); return mem.has(k)?mem.get(k):null; },
+    setItem(k,v){ k=String(k); v=String(v); if(!db||keep(k)) return ls.setItem(k,v); mem.set(k,v); write(k,v); },
+    removeItem(k){ k=String(k); if(!db||keep(k)) return ls.removeItem(k); mem.delete(k); write(k,null); },
+    key(i){ if(!db) return ls.key(i); return [...mem.keys()][i]??null; },
+    get length(){ return db?mem.size:ls.length; },
+    open(){ return new Promise((ok,no)=>{
+      const r=indexedDB.open("wc_map_studio",1);
+      r.onupgradeneeded=()=>{ const o=r.result.createObjectStore("kv");
+        for(let i=0;i<ls.length;i++){ const k=ls.key(i); if(!keep(k)&&k!=="wc_game_save_v1"&&k!=="roads1") o.put(ls.getItem(k),k); } };
+      r.onerror=()=>no(r.error);
+      r.onsuccess=()=>{ const d=r.result, c=d.transaction("kv").objectStore("kv").openCursor();
+        c.onerror=()=>no(c.error);
+        c.onsuccess=()=>{ const x=c.result; if(x){ mem.set(x.key,x.value); x.continue(); } else { db=d; ok(); } }; };
+    }); }
+  };
+  return api;
+})();
+</script>
+<script type="text/plain" id="wcMain">
 (function(){
 "use strict";
 
@@ -833,8 +862,8 @@ const LS_PROJ_PREFIX = "wc_project_v90_";
 const LS_LOCAL_OWNER = "wc_local_owner_v1";
 function getLocalOwnerId(){
   try{
-    let id=localStorage.getItem(LS_LOCAL_OWNER);
-    if(!id){ id=(crypto.randomUUID ? crypto.randomUUID() : "owner-"+Date.now()+"-"+Math.random().toString(36).slice(2)); localStorage.setItem(LS_LOCAL_OWNER,id); }
+    let id=store.getItem(LS_LOCAL_OWNER);
+    if(!id){ id=(crypto.randomUUID ? crypto.randomUUID() : "owner-"+Date.now()+"-"+Math.random().toString(36).slice(2)); store.setItem(LS_LOCAL_OWNER,id); }
     return id;
   }catch(e){ return "owner-session-only"; }
 }
@@ -886,10 +915,10 @@ let projDays={work:{},saved:{}};
 let sharedView=null; // карта, открытая по ссылке (только просмотр)
 function myDays(){ return mode==="my" && !!curProj && !!curProj.days; }
 function readProjDays(){
-  try{ const d=JSON.parse(localStorage.getItem("wc_pdays_"+curProj.id)||"null"); if(d && d.work) return d; }catch(e){}
+  try{ const d=JSON.parse(store.getItem("wc_pdays_"+curProj.id)||"null"); if(d && d.work) return d; }catch(e){}
   return {work:{},saved:{}};
 }
-function writeProjDays(){ localStorage.setItem("wc_pdays_"+curProj.id, JSON.stringify(projDays)); }
+function writeProjDays(){ store.setItem("wc_pdays_"+curProj.id, JSON.stringify(projDays)); }
 function projDayState(key){
   let best=null;
   Object.keys(projDays.work).sort().forEach(d=>{ if(d<=key) best=d; });
@@ -1245,7 +1274,7 @@ function initMap(){
   const lightCredits="Sources: Esri, DeLorme, HERE, MapmyIndia";
   const topoCredits="Sources: Esri, DeLorme, HERE, TomTom, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), swisstopo, MapmyIndia, and the GIS User Community";
   baseLayers={sat:layerSat, osm:layerOsm, dark:esri("Canvas/World_Dark_Gray_Base",16), light:esri("Canvas/World_Light_Gray_Base",16,lightCredits), topo:esri("World_Topo_Map",18,topoCredits)};
-  let saved=null; try{ saved=localStorage.getItem(LS_TILE); }catch(e){}
+  let saved=null; try{ saved=store.getItem(LS_TILE); }catch(e){}
   setTile(baseLayers[saved] ? saved : "sat");
 
   map.doubleClickZoom.disable();
@@ -1266,29 +1295,29 @@ function setTile(type){
   Object.values(baseLayers).forEach(l=>map.removeLayer(l));
   baseLayers[type].addTo(map);
   activeTileLayer = type;
-  try{ localStorage.setItem(LS_TILE, type); }catch(e){}
+  try{ store.setItem(LS_TILE, type); }catch(e){}
   document.querySelectorAll(".layers-panel button[data-layer]").forEach(b=>b.classList.toggle("on", b.dataset.layer===type));
 }
 
 function loadFromStore(){
-  try{ const raw=localStorage.getItem(LS_MAIN); if(!raw) return []; const d=JSON.parse(raw); return Array.isArray(d.items)?d.items:[]; }catch(e){ return []; }
+  try{ const raw=store.getItem(LS_MAIN); if(!raw) return []; const d=JSON.parse(raw); return Array.isArray(d.items)?d.items:[]; }catch(e){ return []; }
 }
 function cloneItems(a){ return JSON.parse(JSON.stringify(a)); }
 function readIndex(){
   try{
-    const a=JSON.parse(localStorage.getItem(LS_PROJ_INDEX)||"[]");
+    const a=JSON.parse(store.getItem(LS_PROJ_INDEX)||"[]");
     if(!Array.isArray(a)) return [];
     let changed=false;
     // Старые локальные проекты закрепляются за текущим локальным владельцем.
     a.forEach(p=>{ if(p && !p.ownerId){ p.ownerId=LOCAL_OWNER_ID; changed=true; } });
-    if(changed) localStorage.setItem(LS_PROJ_INDEX,JSON.stringify(a));
+    if(changed) store.setItem(LS_PROJ_INDEX,JSON.stringify(a));
     return a;
   }catch(e){ return []; }
 }
-function writeIndex(a){ localStorage.setItem(LS_PROJ_INDEX, JSON.stringify(a)); }
+function writeIndex(a){ store.setItem(LS_PROJ_INDEX, JSON.stringify(a)); }
 function readProj(id){
   try{
-    const d=JSON.parse(localStorage.getItem(LS_PROJ_PREFIX+id)||"null");
+    const d=JSON.parse(store.getItem(LS_PROJ_PREFIX+id)||"null");
     if(d && Array.isArray(d.items)){
       const a=normalizeState(d.items,d.layers);
       const sv=Array.isArray(d.saved)?d.saved:cloneItems(a.items);
@@ -1300,7 +1329,7 @@ function readProj(id){
   return {items:[],layers:e0.layers,saved:[],savedLayers:cloneItems(e0.layers)};
 }
 function writeProj(id, data){
-  localStorage.setItem(LS_PROJ_PREFIX+id, JSON.stringify({app:"War Colaps Map Studio",version:"1.0.0-beta",items:data.items,layers:data.layers,saved:data.saved,savedLayers:data.savedLayers,families:data.families,savedFamilies:data.savedFamilies,updatedAt:Date.now()}));
+  store.setItem(LS_PROJ_PREFIX+id, JSON.stringify({app:"War Colaps Map Studio",version:"1.0.0-beta",items:data.items,layers:data.layers,saved:data.saved,savedLayers:data.savedLayers,families:data.families,savedFamilies:data.savedFamilies,updatedAt:Date.now()}));
 }
 function touchIndex(id, count){
   const idx=readIndex(); const p=idx.find(x=>x.id===id);
@@ -1309,10 +1338,10 @@ function touchIndex(id, count){
 function pruneHistory(keep){
   try{
     const ks=[];
-    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf(LS_HIST_PREFIX)===0) ks.push(k); }
+    for(let i=0;i<store.length;i++){ const k=store.key(i); if(k && k.indexOf(LS_HIST_PREFIX)===0) ks.push(k); }
     ks.sort();
     const old=ks.slice(0, Math.max(0, ks.length-keep));
-    old.forEach(k=>localStorage.removeItem(k));
+    old.forEach(k=>store.removeItem(k));
     return old.length>0;
   }catch(e){ return false; }
 }
@@ -1329,7 +1358,7 @@ function saveToStore(){
       touchIndex(curProj.id, items.length);
     } else if(mode==="admin"){
       if(!loadOk) return;
-      localStorage.setItem(LS_DRAFT+kyivDateKey(currentDate), JSON.stringify({items,layers:mapLayers,families,updatedAt:Date.now()}));
+      store.setItem(LS_DRAFT+kyivDateKey(currentDate), JSON.stringify({items,layers:mapLayers,families,updatedAt:Date.now()}));
       adminUnpushed = true;
     }
   };
@@ -1872,7 +1901,7 @@ function cutZones(){
 /* ---------- Что изменилось за день ---------- */
 const LS_DIFF="wc_set_diff";
 let diffOn=false, diffCanvas=null, diffSeq=0, diffBound=null;
-try{ diffOn = localStorage.getItem(LS_DIFF)==="1"; }catch(e){}
+try{ diffOn = store.getItem(LS_DIFF)==="1"; }catch(e){}
 function hideDiff(){ diffSeq++; if(diffCanvas) diffCanvas.style.display="none"; $("diffLegend").style.display="none"; }
 async function prevDayItems(){
   const d=new Date(currentDate.getTime()); d.setDate(d.getDate()-1);
@@ -1939,7 +1968,7 @@ function initSettings(){
   $("settingsClose").onclick=()=>closeModal("settingsModal");
   $("setFam").onchange=e=>setFamView(e.target.checked);
   $("settingsModal").onclick=e=>{ if(e.target===$("settingsModal")) closeModal("settingsModal"); };
-  $("setDiff").onchange=e=>{ diffOn=e.target.checked; try{ localStorage.setItem(LS_DIFF, diffOn?"1":"0"); }catch(_){} };
+  $("setDiff").onchange=e=>{ diffOn=e.target.checked; try{ store.setItem(LS_DIFF, diffOn?"1":"0"); }catch(_){} };
 }
 /* ---------- Координаты ---------- */
 let geoMark=null, geoTimer=0;
@@ -2003,15 +2032,15 @@ function initKinds(){
 }
 /* ---------- Новые объекты повторяют последнее оформление ---------- */
 const LS_STYLE="wc_last_style", LS_ACTIVE="wc_last_layer";
-let lastStyle={}; try{ lastStyle=JSON.parse(localStorage.getItem(LS_STYLE)||"{}")||{}; }catch(e){}
+let lastStyle={}; try{ lastStyle=JSON.parse(store.getItem(LS_STYLE)||"{}")||{}; }catch(e){}
 const STYLE_KEYS={area:["color","strokeColor","strokeWidth","fillOpacity","stripes"], line:["color","strokeColor","strokeWidth","lineStyle"], point:["color","pointRadius","icon"], city:["color","showName"]};
-function useLayer(id){ activeLayer=id; try{ localStorage.setItem(LS_ACTIVE,id); }catch(e){} }
+function useLayer(id){ activeLayer=id; try{ store.setItem(LS_ACTIVE,id); }catch(e){} }
 function rememberStyle(it){
   if(!it || !STYLE_KEYS[it.type]) return;
   const type=it.city?"city":it.type, st={};
   STYLE_KEYS[type].forEach(k=>{ if(it[k]!==undefined) st[k]=Array.isArray(it[k])?it[k].slice():it[k]; });
   lastStyle[type]=st;
-  try{ localStorage.setItem(LS_STYLE, JSON.stringify(lastStyle)); }catch(e){}
+  try{ store.setItem(LS_STYLE, JSON.stringify(lastStyle)); }catch(e){}
   if(it.layer) useLayer(it.layer);
 }
 function newStyle(type){ return lastStyle[type] ? cloneItems(lastStyle[type]) : {}; }
@@ -2039,7 +2068,7 @@ function chooseLine(key){
   if(key){ st.lineStyle=key; st.strokeWidth=LINE_STYLES[key].w; delete st.strokeColor; }
   else { delete st.lineStyle; st.strokeWidth=5; }
   lastStyle.line=st;
-  try{ localStorage.setItem(LS_STYLE, JSON.stringify(lastStyle)); }catch(e){}
+  try{ store.setItem(LS_STYLE, JSON.stringify(lastStyle)); }catch(e){}
   toolBarUpdate();
 }
 /* ---------- Линейка и копирование стиля ---------- */
@@ -2215,7 +2244,7 @@ const CITY_DEF=[{z:11,r:3},{z:9,r:4},{z:7.5,r:5},{z:6,r:7},{z:4.5,r:9},{z:0,r:12
 const LS_CITY="wc_city_sizes";
 let cityEdit=null, cityAt=null, cityLevel=3, citySetBase=null;
 function cityConf(){
-  let saved=[]; try{ const a=JSON.parse(localStorage.getItem(LS_CITY)||"[]"); if(Array.isArray(a)) saved=a; }catch(e){}
+  let saved=[]; try{ const a=JSON.parse(store.getItem(LS_CITY)||"[]"); if(Array.isArray(a)) saved=a; }catch(e){}
   return CITY_DEF.map((d,i)=>{
     const c={...d, ...(saved[i]||{})};
     // масштаб, записанный в самой карте, главнее настроек этого телефона
@@ -2303,7 +2332,7 @@ function openCitySet(){
 }
 function saveCitySet(){
   const conf=[...document.querySelectorAll("#citySetRows [data-row]")].map(row=>({z:+row.querySelector('[data-k="z"]').value, r:+row.querySelector('[data-k="r"]').value}));
-  try{ localStorage.setItem(LS_CITY, JSON.stringify(conf)); }catch(e){}
+  try{ store.setItem(LS_CITY, JSON.stringify(conf)); }catch(e){}
   if(canEdit() && items.some(it=>it.city)){
     saveHistory();
     items.forEach(it=>{
@@ -2436,7 +2465,7 @@ const picked=new Set(), marked=new Set();
 let markOn=false;
 const LS_MARK="wc_mark_style";
 let markStyle={color:"#ffea00", op:30, w:4};
-try{ Object.assign(markStyle, JSON.parse(localStorage.getItem(LS_MARK)||"{}")); }catch(e){}
+try{ Object.assign(markStyle, JSON.parse(store.getItem(LS_MARK)||"{}")); }catch(e){}
 const alive=set=>[...set].filter(it=>items.includes(it) && !isHiddenItem(it));
 function pickedList(){ return alive(picked); }
 function updatePickBar(){
@@ -2610,7 +2639,7 @@ function drawPhotoPicked(ctx,center,mark){
 }
 function setMarkStyle(change){
   Object.assign(markStyle, change);
-  try{ localStorage.setItem(LS_MARK, JSON.stringify(markStyle)); }catch(e){}
+  try{ store.setItem(LS_MARK, JSON.stringify(markStyle)); }catch(e){}
   syncMarkModal(); renderAll();
 }
 function syncMarkModal(){
@@ -2869,8 +2898,8 @@ function resetZonePick(){
 }
 function endZonePick(){ resetZonePick(); renderAll(); renderScenes(); openModal("videoModal"); }
 const sceneKey=()=>"wc_scenes_"+(sharedView?"shared":mode==="my"&&curProj?curProj.id:"main");
-function loadScenes(){ try{ scenes=JSON.parse(localStorage.getItem(sceneKey())||"[]"); }catch(e){ scenes=[]; } }
-function saveScenes(){ try{ localStorage.setItem(sceneKey(), JSON.stringify(scenes)); }catch(e){ toast("Не удалось сохранить кадры"); } }
+function loadScenes(){ try{ scenes=JSON.parse(store.getItem(sceneKey())||"[]"); }catch(e){ scenes=[]; } }
+function saveScenes(){ try{ store.setItem(sceneKey(), JSON.stringify(scenes)); }catch(e){ toast("Не удалось сохранить кадры"); } }
 const zoneId=it=>it.name+"|"+it.points[0].lat.toFixed(5)+","+it.points[0].lng.toFixed(5);
 function updateVideoUI(){
   const on=!!map && tool==="photo" && mode!=="view" && menuEl.classList.contains("hidden");
@@ -3049,12 +3078,12 @@ function closeSegment(){
 const legendKey=()=>"wc_legend_"+(sharedView?"shared":mode==="my"&&curProj?curProj.id:"main");
 function readLegend(){
   const d={show:true, chart:true, title:"Захвачено за месяц", list:[]};
-  try{ Object.assign(d, JSON.parse(localStorage.getItem(legendKey())||"{}")); }catch(e){}
+  try{ Object.assign(d, JSON.parse(store.getItem(legendKey())||"{}")); }catch(e){}
   if(!Array.isArray(d.list)) d.list=[];
   return d;
 }
 let legend=null, legendFromVideo=false, legendPrevColor="", pickerHome=null;
-function saveLegend(){ try{ localStorage.setItem(legendKey(), JSON.stringify(legend)); }catch(e){ toast("Не удалось сохранить легенду"); } paintLegendPreview(); }
+function saveLegend(){ try{ store.setItem(legendKey(), JSON.stringify(legend)); }catch(e){ toast("Не удалось сохранить легенду"); } paintLegendPreview(); }
 const kmValue=v=>{ const t=String(v??"").replace(/\s/g,"").replace(",","."); return t!=="" && isFinite(+t) ? +t : null; };
 // Блок сверху справа. Возвращает свой размер; с measure ничего не рисует.
 function drawLegend(g,W,H,d,measure){
@@ -3301,9 +3330,9 @@ function endFamPick(reopen){
 }
 const LS_FAMVIEW="wc_set_famview";
 let famView=false;
-try{ famView=localStorage.getItem(LS_FAMVIEW)==="1"; }catch(e){}
+try{ famView=store.getItem(LS_FAMVIEW)==="1"; }catch(e){}
 function setFamView(on){
-  famView=on; try{ localStorage.setItem(LS_FAMVIEW, on?"1":"0"); }catch(e){}
+  famView=on; try{ store.setItem(LS_FAMVIEW, on?"1":"0"); }catch(e){}
   if(map && menuEl.classList.contains("hidden")) renderAll();
 }
 // в инструментах рисования и при выборе зон всегда видны настоящие зоны
@@ -3350,7 +3379,7 @@ let sk={on:false, tool:"arrow", pts:[], edit:null, style:{color:"#ffea00", width
 let skData={list:[],video:"seq",hidden:false}, skRaw=null, skRawKey="", skLayer=null, skRenderer=null;
 function readSketch(){
   const key=skKey(); let raw="";
-  try{ raw=localStorage.getItem(key)||""; }catch(e){}
+  try{ raw=store.getItem(key)||""; }catch(e){}
   if(raw!==skRaw || key!==skRawKey){
     skRaw=raw; skRawKey=key; skData={list:[],video:"seq",hidden:false};
     try{ Object.assign(skData, JSON.parse(raw||"{}")); }catch(e){}
@@ -3359,7 +3388,7 @@ function readSketch(){
   return skData;
 }
 function saveSketch(){
-  try{ localStorage.setItem(skKey(), JSON.stringify(skData)); }
+  try{ store.setItem(skKey(), JSON.stringify(skData)); }
   catch(e){ toast("Не сохранилось: память браузера заполнена. Убери часть фото"); }
   skRaw=null; renderSketch();
 }
@@ -3914,8 +3943,8 @@ function fixNotes(d){
   if(d){ n.text=String(d.text||""); n.textU=+d.textU||0; if(Array.isArray(d.tasks)) n.tasks=d.tasks.filter(x=>x&&x.id); if(Array.isArray(d.spots)) n.spots=d.spots.filter(x=>x&&x.id); }
   return n;
 }
-function readNotes(key){ try{ return fixNotes(JSON.parse(localStorage.getItem(key||notesKey())||"null")); }catch(e){ return emptyNotes(); } }
-function writeNotes(n,key){ try{ localStorage.setItem(key||notesKey(), JSON.stringify(n)); }catch(e){ toast("Не удалось сохранить: память браузера"); } }
+function readNotes(key){ try{ return fixNotes(JSON.parse(store.getItem(key||notesKey())||"null")); }catch(e){ return emptyNotes(); } }
+function writeNotes(n,key){ try{ store.setItem(key||notesKey(), JSON.stringify(n)); }catch(e){ toast("Не удалось сохранить: память браузера"); } }
 const NOTES_PLACE="Хранится только на этом телефоне";
 function notesState(t){ $("notesState").textContent=t; $("spotsState").textContent=t; }
 function changeNotes(fn){ const n=readNotes(); fn(n); writeNotes(n); }
@@ -4194,10 +4223,10 @@ async function loadDay(key){
   return {items:cloneItems(dayCache[d].items), layers:cloneItems(dayCache[d].layers), families:cloneItems(dayCache[d].families||[]), day:d};
 }
 function readDraft(key){
-  try{ const d=JSON.parse(localStorage.getItem(LS_DRAFT+key)||"null"); if(d && Array.isArray(d.items)) return {items:d.items,layers:d.layers||null,families:d.families||[]}; }catch(e){}
+  try{ const d=JSON.parse(store.getItem(LS_DRAFT+key)||"null"); if(d && Array.isArray(d.items)) return {items:d.items,layers:d.layers||null,families:d.families||[]}; }catch(e){}
   return null;
 }
-function clearDraft(key){ try{ localStorage.removeItem(LS_DRAFT+key); }catch(e){} }
+function clearDraft(key){ try{ store.removeItem(LS_DRAFT+key); }catch(e){} }
 // убираем объекты, которых в выбранный день ещё не было
 function hideFutureItems(key){
   items = items.filter(it=>!it.from || it.from<=key);
@@ -4279,8 +4308,8 @@ let pendingAdminAction = null;
 function openPassModal(cb){
   pendingAdminAction = cb || null;
   $("passInput").value="";
-  $("tokenInput").value = localStorage.getItem(LS_TOKEN) || "";
-  $("repoInput").value = localStorage.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
+  $("tokenInput").value = store.getItem(LS_TOKEN) || "";
+  $("repoInput").value = store.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
   $("modalPass").classList.add("open");
   setTimeout(()=>$("passInput").focus(), 50);
 }
@@ -4319,8 +4348,8 @@ async function ghWhy(repo,token,err){
   }catch(e){ return "Нет связи с GitHub. Проверь интернет."; }
 }
 async function pushDay(){
-  const token = localStorage.getItem(LS_TOKEN);
-  const repo = localStorage.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
+  const token = store.getItem(LS_TOKEN);
+  const repo = store.getItem(LS_REPO) || "WarColaps/WARcolaps-Map-Editor-";
   if(!(mode==="admin" && isAdmin)){ toast("Только из админ-редактора"); return false; }
   if(!canEdit()){ toast("Этот день закрыт для правок"); return false; }
   if(!loadOk){ toast("Карта не загрузилась — сохранять нельзя"); return false; }
@@ -4656,7 +4685,7 @@ function setState(its, lys, fams){
   families = Array.isArray(fams) ? cloneItems(fams.filter(f=>f && f.id)) : [];
   families.forEach(f=>{ if(!Array.isArray(f.wars)) f.wars=[]; });
   const s=normalizeState(its,lys); items=s.items; mapLayers=s.layers;
-  let want=null; try{ want=localStorage.getItem(LS_ACTIVE); }catch(e){}
+  let want=null; try{ want=store.getItem(LS_ACTIVE); }catch(e){}
   if(mapLayers.some(l=>l.id===want)) activeLayer=want;
   if(!mapLayers.some(l=>l.id===activeLayer)) activeLayer=mapLayers[0].id;
   // Основная карта: скрытые админом слои берутся из самой карты.
@@ -5149,11 +5178,11 @@ function openExport(){
 }
 function clipSave(obj){
   clipMem=obj;
-  try{ localStorage.setItem("wc_clip_v92", JSON.stringify(obj)); }catch(e){}
+  try{ store.setItem("wc_clip_v92", JSON.stringify(obj)); }catch(e){}
 }
 function clipLoad(){
   if(clipMem) return clipMem;
-  try{ const d=JSON.parse(localStorage.getItem("wc_clip_v92")||"null"); if(d && Array.isArray(d.items)) return d; }catch(e){}
+  try{ const d=JSON.parse(store.getItem("wc_clip_v92")||"null"); if(d && Array.isArray(d.items)) return d; }catch(e){}
   return null;
 }
 function pasteClip(){
@@ -5179,7 +5208,7 @@ function saveMyMap(){
     savedItems = cloneItems(items); savedLayers = cloneItems(mapLayers); savedFamilies = cloneItems(families);
     if(myDays()){ saveToStore(); projDays.saved = JSON.parse(JSON.stringify(projDays.work)); writeProjDays(); }
     writeProj(curProj.id, {items, layers:mapLayers, saved:savedItems, savedLayers, families, savedFamilies});
-    if(!localStorage.getItem(LS_PROJ_PREFIX+curProj.id)) throw Error("empty");
+    if(!store.getItem(LS_PROJ_PREFIX+curProj.id)) throw Error("empty");
     touchIndex(curProj.id, items.length);
     dirty=false;
     toast("Сохранено: "+curProj.name+" ✓");
@@ -5204,10 +5233,10 @@ function closeModal(id){ $(id).classList.remove("open"); }
 
 function migrateOldMy(){
   try{
-    if(localStorage.getItem(LS_PROJ_INDEX)!==null) return;
+    if(store.getItem(LS_PROJ_INDEX)!==null) return;
     let cur=null, sv=null;
-    try{ const a=localStorage.getItem(LS_MY); if(a) cur=JSON.parse(a).items; }catch(e){}
-    try{ const b=localStorage.getItem(LS_MY_SAVED); if(b) sv=JSON.parse(b).items; }catch(e){}
+    try{ const a=store.getItem(LS_MY); if(a) cur=JSON.parse(a).items; }catch(e){}
+    try{ const b=store.getItem(LS_MY_SAVED); if(b) sv=JSON.parse(b).items; }catch(e){}
     const base = Array.isArray(cur) ? cur : (Array.isArray(sv) ? sv : null);
     const idx=[];
     if(base && base.length){
@@ -5302,7 +5331,7 @@ function deleteProject(){
     const latest=readIndex().find(x=>x.id===id);
     if(!requireProjectOwner(latest)) return;
     try{
-      localStorage.removeItem(LS_PROJ_PREFIX+id); localStorage.removeItem("wc_pdays_"+id); localStorage.removeItem("wc_notes_my_"+id);
+      store.removeItem(LS_PROJ_PREFIX+id); store.removeItem("wc_pdays_"+id); store.removeItem("wc_notes_my_"+id);
       writeIndex(readIndex().filter(x=>x.id!==id));
       if(curProj && curProj.id===id) curProj=null;
       toast("Проект удалён");
@@ -5313,7 +5342,7 @@ function deleteProject(){
 function exportProject(){
   const id=actionProjId; const p=readIndex().find(x=>x.id===id); if(!p) return;
   const pr=readProj(id);
-  const b=new Blob([JSON.stringify({app:"War Colaps Map Studio",version:"1.0.0-beta",name:p.name,layers:pr.layers,families:pr.families,items:pr.items,sketch:(()=>{ try{ return JSON.parse(localStorage.getItem("wc_sketch_"+id)||"{}").list||[]; }catch(e){ return []; } })()},null,2)],{type:"application/json"});
+  const b=new Blob([JSON.stringify({app:"War Colaps Map Studio",version:"1.0.0-beta",name:p.name,layers:pr.layers,families:pr.families,items:pr.items,sketch:(()=>{ try{ return JSON.parse(store.getItem("wc_sketch_"+id)||"{}").list||[]; }catch(e){ return []; } })()},null,2)],{type:"application/json"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(b);
   a.download=(String(p.name||"project").replace(/[^\p{L}\p{N}_-]+/gu,"_")||"project")+".json"; a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
@@ -5329,7 +5358,7 @@ function openMyExitModal(){
 }
 function closeMyExitModal(){ myExitModal.classList.remove("open"); }
 
-document.addEventListener("DOMContentLoaded", ()=>{
+wcReady(()=>{
   updateMenuDate();
   try{ if(navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
   migrateOldMy();
@@ -5633,14 +5662,14 @@ document.addEventListener("DOMContentLoaded", ()=>{
     const pwd = $("passInput").value;
     const tok = $("tokenInput").value.trim();
     const rep = $("repoInput").value.trim();
-    if(tok) localStorage.setItem(LS_TOKEN, tok);
-    if(rep) localStorage.setItem(LS_REPO, rep);
+    if(tok) store.setItem(LS_TOKEN, tok);
+    if(rep) store.setItem(LS_REPO, rep);
     if(!pwd && tok){ setAdmin(true); const cb=pendingAdminAction; closePassModal(); if(cb) cb(); return; }
     const ok = await checkPassword(pwd);
     if(ok){ setAdmin(true); const cb=pendingAdminAction; closePassModal(); if(cb) cb(); }
     else { toast("Неверный пароль"); }
   };
-  $("logoutBtn").onclick = ()=>{ localStorage.removeItem(LS_TOKEN); setAdmin(false); closePassModal(); toast("Выход"); };
+  $("logoutBtn").onclick = ()=>{ store.removeItem(LS_TOKEN); setAdmin(false); closePassModal(); toast("Выход"); };
 });
 
 
@@ -5658,10 +5687,10 @@ document.addEventListener("DOMContentLoaded", ()=>{
     const mark=p=>p<60?"🟢":p<85?"🟡":"🔴", pct=(v,max)=>Math.min(100,Math.round(v/max*100));
     const line=(t,v,max,unit)=>mark(pct(v,max))+" "+t+": "+(+v.toFixed(1))+" из "+max+" "+unit+" ("+pct(v,max)+"%)";
     const rows=[];
-    try{ let n=0; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); n+=k.length+(localStorage.getItem(k)||"").length; } rows.push(line("Память браузера",n/1048576,5,"МБ")); }catch(e){}
+    try{ let n=0; for(let i=0;i<store.length;i++){ const k=store.key(i); n+=k.length+(store.getItem(k)||"").length; } rows.push(line("Данные редактора",n/1048576,500,"МБ")); }catch(e){}
     try{ const r=await fetch("main-map.json?t="+Date.now()); if(!r.ok) throw 0; rows.push("🗺 Файл main-map.json: "+((await r.blob()).size/1048576).toFixed(2)+" МБ"); }catch(e){ rows.push("main-map.json: не удалось проверить"); }
     try{
-      const repo=localStorage.getItem("wc_gh_repo")||"WarColaps/WARcolaps-Map-Editor-";
+      const repo=store.getItem("wc_gh_repo")||"WarColaps/WARcolaps-Map-Editor-";
       const r=await fetch("https://api.github.com/repos/"+repo); if(!r.ok) throw 0;
       rows.push(line("Репозиторий GitHub",(await r.json()).size/1024,1024,"МБ"));
     }catch(e){ rows.push("GitHub: не удалось проверить"); }
@@ -5706,7 +5735,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
       return d;
     }
     const d=readProj(id), p=readIndex().find(x=>x.id===id);
-    if(p&&p.days){ try{ d.pdays=JSON.parse(localStorage.getItem("wc_pdays_"+id)||"null")||{work:{},saved:{}}; }catch(e){} }
+    if(p&&p.days){ try{ d.pdays=JSON.parse(store.getItem("wc_pdays_"+id)||"null")||{work:{},saved:{}}; }catch(e){} }
     return d;
   };
   const unpack=(id,d)=>{
@@ -5715,7 +5744,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
       items:its, layers:lys, families:fams,
       saved:cloneItems(its), savedLayers:cloneItems(lys), savedFamilies:cloneItems(fams)
     });
-    if(d.pdays){ localStorage.setItem("wc_pdays_"+id,JSON.stringify(d.pdays)); const idx=readIndex(), p=idx.find(x=>x.id===id); if(p){ p.days=true; writeIndex(idx); } }
+    if(d.pdays){ store.setItem("wc_pdays_"+id,JSON.stringify(d.pdays)); const idx=readIndex(), p=idx.find(x=>x.id===id); if(p){ p.days=true; writeIndex(idx); } }
   };
   const meta=()=>readIndex().find(x=>x.id===actionProjId);
   function showCode(c){
@@ -5772,9 +5801,9 @@ document.addEventListener("DOMContentLoaded", ()=>{
     const data=readProj(oldId);
     writeProj(newId, data);
     try{
-      const pd=localStorage.getItem("wc_pdays_"+oldId); if(pd) localStorage.setItem("wc_pdays_"+newId, pd);
-      const sk=localStorage.getItem("wc_sketch_"+oldId); if(sk) localStorage.setItem("wc_sketch_"+newId, sk);
-      const nt=localStorage.getItem("wc_notes_my_"+oldId); if(nt) localStorage.setItem("wc_notes_my_"+newId, nt);
+      const pd=store.getItem("wc_pdays_"+oldId); if(pd) store.setItem("wc_pdays_"+newId, pd);
+      const sk=store.getItem("wc_sketch_"+oldId); if(sk) store.setItem("wc_sketch_"+newId, sk);
+      const nt=store.getItem("wc_notes_my_"+oldId); if(nt) store.setItem("wc_notes_my_"+newId, nt);
     }catch(e){}
     const base=(p.name||"Карта").replace(/\s*👥\s*$/,"");
     const np={...p, id:newId, share:shareMeta, name:base+" 👥", updatedAt:Date.now()};
@@ -5783,8 +5812,8 @@ document.addEventListener("DOMContentLoaded", ()=>{
     next.push(np);
     writeIndex(next);
     try{
-      localStorage.removeItem(LS_PROJ_PREFIX+oldId);
-      localStorage.removeItem("wc_pdays_"+oldId);
+      store.removeItem(LS_PROJ_PREFIX+oldId);
+      store.removeItem("wc_pdays_"+oldId);
     }catch(e){}
     if(curProj && curProj.id===oldId){ curProj={id:newId, name:np.name, days:!!np.days}; }
     return newId;
@@ -5793,7 +5822,7 @@ document.addEventListener("DOMContentLoaded", ()=>{
   async function pushShared(id, silent){
     const p=readIndex().find(x=>x.id===id); if(!p||!p.share) return false;
     try{
-      // на экране? сначала в localStorage
+      // на экране? сначала в store
       if(curProj && curProj.id===id && mode==="my"){
         try{ _saveMyMapOrig ? null : null; }catch(e){}
         // pack() сам берёт live items
@@ -6184,19 +6213,19 @@ document.addEventListener("DOMContentLoaded", ()=>{
    ["Сохранить и поделиться","«▣ Фото-режим» делает снимок участка. В «Моих проектах» зажми карту: там одноразовый код, отправка, получение и JSON."]
   ];
   const box=document.createElement("div"); box.id="tut"; document.body.appendChild(box);
-  const get=()=>+(localStorage.getItem("wc_tut_step")||0);
+  const get=()=>+(store.getItem("wc_tut_step")||0);
   function draw(small){
     const n=Math.min(get(),STEPS.length-1);
     box.style.display="block";
     box.innerHTML=`<b>🎓 ${n+1}/${STEPS.length}. ${STEPS[n][0]}</b>`+(small?"":`<div>${STEPS[n][1]}</div>`);
     const b=(t,f)=>{ const x=document.createElement("button"); x.type="button"; x.textContent=t; x.onclick=f; box.appendChild(x); };
     b(small?"▴ Показать":"▾ Свернуть",()=>draw(!small));
-    if(n) b("← Назад",()=>{ localStorage.setItem("wc_tut_step",n-1); draw(); });
-    b(n<STEPS.length-1?"Дальше →":"Готово ✓",()=>{ if(n<STEPS.length-1){ localStorage.setItem("wc_tut_step",n+1); draw(); } else { localStorage.setItem("wc_tut_step",0); box.style.display="none"; toast("Обучение пройдено"); } });
+    if(n) b("← Назад",()=>{ store.setItem("wc_tut_step",n-1); draw(); });
+    b(n<STEPS.length-1?"Дальше →":"Готово ✓",()=>{ if(n<STEPS.length-1){ store.setItem("wc_tut_step",n+1); draw(); } else { store.setItem("wc_tut_step",0); box.style.display="none"; toast("Обучение пройдено"); } });
     b("✕",()=>box.style.display="none");
   }
   function startTut(){
-    localStorage.setItem("wc_tut_seen","1");
+    store.setItem("wc_tut_seen","1");
     const idx=readIndex();
     if(!idx.some(x=>x.id==="tutorial")){
       idx.push({id:"tutorial",name:"🎓 Площадка обучения",updatedAt:Date.now(),count:0});
@@ -6207,13 +6236,17 @@ document.addEventListener("DOMContentLoaded", ()=>{
   const my=$("btnMyMap");
   addButton(my.parentNode,"🎓 Обучение",async()=>startTut(),my).className="mbtn";
   my.addEventListener("click",e=>{
-    if(localStorage.getItem("wc_tut_seen")) return;
-    localStorage.setItem("wc_tut_seen","1");
+    if(store.getItem("wc_tut_seen")) return;
+    store.setItem("wc_tut_seen","1");
     if(confirm("Пройти обучение? «Отмена» — пропустить.")){ e.stopImmediatePropagation(); startTut(); }
   },true);
   $("backToMenu").addEventListener("click",()=>box.style.display="none");
 })();
 
 })();
+</script>
+<script>
+store.open().catch(e=>{ console.warn(e); alert("Большая память недоступна, редактор работает по-старому"); }).then(()=>{
+  const el=document.createElement("script"); el.textContent=document.getElementById("wcMain").textContent; document.body.appendChild(el); });
 </script>
 </body></html>
