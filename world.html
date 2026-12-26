@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>War Colaps: Земля 1:1</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:14px system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block}
+#info{position:fixed;left:8px;top:8px;background:#0d1620cc;border-radius:10px;padding:6px 10px;white-space:pre-line}
+button{position:fixed;background:#17212dee;color:#fff;border:1px solid #3a4e64;border-radius:12px;padding:12px;font:inherit}
+#play{left:50%;transform:translateX(-50%);bottom:40px;background:#1767ad;font-size:20px;padding:14px 40px}
+#jump{right:12px;bottom:20px}#run{right:100px;bottom:20px}#up{right:12px;bottom:84px}#down{right:100px;bottom:84px}
+#stick{position:fixed;left:16px;bottom:20px;width:110px;height:110px;border-radius:50%;border:2px solid #fff6;background:#fff2}
+.hide{display:none}
+</style></head><body>
+<div id="info">Земля 1:1</div>
+<button id="play">▶ Играть</button>
+<div id="ui" class="hide"><div id="stick"></div><button id="jump">Прыжок</button><button id="run">Бег</button><button id="up">⬆ Выше</button><button id="down">⬇ Ниже</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const R=6371000, D=Math.PI/180, $=id=>document.getElementById(id);
+const ren=new THREE.WebGLRenderer({logarithmicDepthBuffer:true}); ren.setPixelRatio(Math.min(devicePixelRatio,1.25)); document.body.appendChild(ren.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(65,1,.5,4e7); scene.background=new THREE.Color();
+const resize=()=>{ ren.setSize(innerWidth,innerHeight); cam.aspect=innerWidth/innerHeight; cam.updateProjectionMatrix(); }; addEventListener("resize",resize); resize();
+const sun=new THREE.DirectionalLight(0xffffff,.85), amb=new THREE.AmbientLight(0xffffff,.25); scene.add(sun,amb);
+let lat=50.4501*D, lon=-20*D, alt=14e6, mode="space", yaw=0, pitch=0, h=0, vy=0, run=false, built=null, water=null;
+
+// Земля: кольца вокруг игрока, далеко редкие, близко частые
+const N=110, S=96, pos=new Float32Array((N+1)*(S+1)*3), nor=pos.slice(), uv=new Float32Array((N+1)*(S+1)*2), idx=[];
+for(let i=0;i<N;i++) for(let j=0;j<S;j++){ const a=i*(S+1)+j, b=a+S+1; idx.push(a,a+1,b,b,a+1,b+1); }
+const geo=new THREE.BufferGeometry(); geo.setIndex(idx);
+geo.setAttribute("position",new THREE.BufferAttribute(pos,3)); geo.setAttribute("normal",new THREE.BufferAttribute(nor,3)); geo.setAttribute("uv",new THREE.BufferAttribute(uv,2));
+const mat=new THREE.MeshLambertMaterial({color:0x2d6a8f}), earth=new THREE.Mesh(geo,mat); earth.frustumCulled=false; scene.add(earth);
+new THREE.TextureLoader().setCrossOrigin("anonymous").load("https://cdn.jsdelivr.net/npm/three-globe@2.31.0/example/img/earth-blue-marble.jpg",t=>{
+  t.wrapS=THREE.RepeatWrapping; t.anisotropy=4; mat.map=t; mat.color.set(0xffffff); mat.needsUpdate=true;
+  const c=document.createElement("canvas"); c.width=2048; c.height=1024; const g=c.getContext("2d"); g.drawImage(t.image,0,0,2048,1024); water=g.getImageData(0,0,2048,1024).data; built=null; },
+  undefined,()=>{ $("play").textContent="▶ Играть (нет карты, проверь интернет)"; });
+const isWater=(la,lo)=>{ if(!water) return false; const x=((lo/D+180)/360*2048|0)&2047, y=Math.min(1023,(90-la/D)/180*1024|0), k=(y*2048+x)*4; return water[k+2]>water[k]*1.4 && water[k+2]>water[k+1]; };
+
+// деревья стоят на постоянных местах: вернёшься — будут там же
+const trees=new THREE.InstancedMesh(new THREE.ConeGeometry(2.5,9,6),new THREE.MeshLambertMaterial({color:0x2f6b35}),1500); trees.frustumCulled=false; scene.add(trees);
+const hash=(i,j)=>{ const v=Math.sin(i*127.1+j*311.7)*43758.5453; return v-Math.floor(v); };
+const o=new THREE.Object3D();
+
+function build(){
+  const s0=Math.sin(lat), c0=Math.cos(lat); let v=0;
+  for(let i=0;i<=N;i++){ const c=3.1*(i/N)**3, sc=Math.sin(c), cc=Math.cos(c);
+    for(let j=0;j<=S;j++,v++){ const a=j/S*2*Math.PI, e=sc*Math.sin(a), n=sc*Math.cos(a);
+      pos.set([R*e,R*(cc-1),-R*n],v*3); nor.set([e,cc,-n],v*3);
+      const la=Math.asin(Math.max(-1,Math.min(1,s0*cc+c0*n))), dl=Math.atan2(e,c0*cc-s0*n);
+      uv.set([(lon+dl)/(2*Math.PI)+.5, la/Math.PI+.5],v*2); } }
+  for(const k of ["position","normal","uv"]) geo.attributes[k].needsUpdate=true;
+  let count=0; const step=30/R, i0=Math.round(lat/step);
+  if(alt<3000) for(let i=i0-22;i<=i0+22;i++){ const la=i*step, dlo=step/Math.cos(la), j0=Math.round(lon/dlo);
+    for(let j=j0-22;j<=j0+22;j++){ if(hash(i,j)>.3 || hash(Math.floor(i/9),Math.floor(j/9))<.45) continue;
+      const tl=la+(hash(j,i)-.5)*step, to=j*dlo; if(isWater(tl,to)) continue;
+      const x=(to-lon)*c0*R, z=-(tl-lat)*R; if(x*x+z*z<64 || count>=1500) continue;
+      o.position.set(x,4.5-(x*x+z*z)/(2*R),z); o.updateMatrix(); trees.setMatrixAt(count++,o.matrix); } }
+  trees.count=count; trees.instanceMatrix.needsUpdate=true;
+  built={lat,lon,alt};
+}
+
+// настоящее солнце по настоящему времени: сутки = 24 часа
+function sky(){
+  const d=new Date(), day=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5, dec=-23.44*D*Math.cos(2*Math.PI*(day+10)/365);
+  const H=(d.getUTCHours()+d.getUTCMinutes()/60-12)*15*D+lon;
+  const e=-Math.cos(dec)*Math.sin(H), n=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(H), u=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(H);
+  sun.position.set(e,u,-n);
+  const light=Math.max(0,Math.min(1,(u+.1)/.3)), air=Math.max(0,1-alt/60000);
+  scene.background.setRGB(.45,.68,.95).multiplyScalar(light*air); amb.intensity=mode==="space"?.3:.18+.2*light;
+}
+
+let stick={x:0,y:0}, sid=null, look=null, climb=0;
+$("stick").onpointerdown=e=>{ sid=e.pointerId; };
+addEventListener("pointerdown",e=>{ if(e.target===ren.domElement) look={id:e.pointerId,x:e.clientX,y:e.clientY}; });
+addEventListener("pointermove",e=>{
+  if(e.pointerId===sid){ const r=$("stick").getBoundingClientRect(); let x=(e.clientX-r.left-55)/40, y=(e.clientY-r.top-55)/40, l=Math.max(1,Math.hypot(x,y)); stick={x:x/l,y:y/l}; }
+  else if(look&&e.pointerId===look.id){ yaw+=(e.clientX-look.x)*.005; pitch=Math.max(-1.5,Math.min(1.2,pitch-(e.clientY-look.y)*.004)); look.x=e.clientX; look.y=e.clientY; } });
+const end=e=>{ if(e.pointerId===sid){ sid=null; stick={x:0,y:0}; } if(look&&e.pointerId===look.id) look=null; climb=0; };
+addEventListener("pointerup",end); addEventListener("pointercancel",end);
+$("play").onclick=()=>{ mode="landing"; lon=30.5234*D; $("play").className="hide"; };
+$("jump").onclick=()=>{ if(h===0 && alt<1) vy=4.5; };
+$("run").onclick=()=>{ run=!run; $("run").style.background=run?"#1767ad":""; };
+$("up").onpointerdown=()=>climb=1; $("down").onpointerdown=()=>climb=-1;
+
+let prev=performance.now(), shown=0;
+function tick(now){
+  const dt=Math.min(.05,(now-prev)/1000); prev=now;
+  if(mode==="space"){ lon+=dt*.08; }
+  else if(mode==="landing"){ alt*=Math.exp(-dt*2.6); if(alt<2){ alt=0; mode="walk"; $("ui").className=""; } }
+  else {
+    if(climb) alt=climb>0?Math.min(2e7,Math.max(3,alt*(1+dt*1.6))):(alt*(1-dt*1.6)<2?0:alt*(1-dt*1.6));
+    const sp=Math.max(run?5:1.5,alt*.8)*dt, f=-stick.y*sp, r=stick.x*sp;
+    lat=Math.max(-85*D,Math.min(85*D,lat+(f*Math.cos(yaw)-r*Math.sin(yaw))/R));
+    lon+=(f*Math.sin(yaw)+r*Math.cos(yaw))/(R*Math.cos(lat));
+    vy-=9.81*dt; h=Math.max(0,h+vy*dt); if(h===0) vy=0;
+  }
+  if(!built || Math.abs(built.alt-alt)>alt*.3+50 || Math.hypot((lat-built.lat)*R,(lon-built.lon)*Math.cos(lat)*R)>15+alt*.01) build();
+  const dx=(built.lon-lon)*Math.cos(lat)*R, dz=(lat-built.lat)*R; earth.position.set(dx,0,dz); trees.position.set(dx,0,dz);
+  cam.position.set(0,alt+h+1.7,0);
+  const down=Math.min(1,Math.max(0,Math.log10(Math.max(1,alt))-2)/4);
+  cam.rotation.set(mode==="walk"?pitch*(1-down)-down*Math.PI/2:-Math.PI/2,mode==="walk"?-yaw:0,0,"YXZ");
+  sky(); ren.render(scene,cam);
+  if(now-shown>500 && mode==="walk"){ shown=now; const t=new Date(Date.now()+Math.round(lon/D/15)*36e5);
+    $("info").textContent=t.toISOString().slice(11,16)+" местное\n"+(lat/D).toFixed(4)+", "+(((lon/D+540)%360)-180).toFixed(4)+"\nВысота: "+(alt<1000?Math.round(alt)+" м":Math.round(alt/1000)+" км"); }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script></body></html>
